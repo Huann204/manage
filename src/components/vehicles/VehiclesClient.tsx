@@ -1,0 +1,313 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Car, Eye, History, Pencil, Plus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  VehicleFormModal,
+  type CustomerOption,
+} from "@/components/vehicles/VehicleFormModal";
+import { formatNumber, normalizeLicensePlate } from "@/lib/utils/format";
+import type { VehicleWithCustomer } from "@/types/domain";
+
+interface VehiclesClientProps {
+  initialVehicles: VehicleWithCustomer[];
+  customers: CustomerOption[];
+}
+
+export function VehiclesClient({
+  initialVehicles,
+  customers,
+}: VehiclesClientProps) {
+  const [search, setSearch] = useState("");
+  const [brandFilter, setBrandFilter] = useState("ALL");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<VehicleWithCustomer | null>(null);
+  const [inspecting, setInspecting] = useState<VehicleWithCustomer | null>(null);
+
+  const uniqueBrands = Array.from(
+    new Set(initialVehicles.map((v) => v.brand))
+  ).sort((a, b) => a.localeCompare(b));
+
+  const q = search.trim().toLowerCase();
+  const qPlate = normalizeLicensePlate(search);
+
+  const filtered = initialVehicles.filter((v) => {
+    if (brandFilter !== "ALL" && v.brand !== brandFilter) return false;
+    if (!q) return true;
+    return (
+      v.license_plate.toLowerCase().includes(q) ||
+      (qPlate.length >= 2 && v.license_plate_norm.includes(qPlate)) ||
+      v.brand.toLowerCase().includes(q) ||
+      v.model.toLowerCase().includes(q) ||
+      (v.vin ?? "").toLowerCase().includes(q) ||
+      v.customer.full_name.toLowerCase().includes(q) ||
+      v.customer.phone.includes(q)
+    );
+  });
+
+  const openCreate = () => {
+    setEditing(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (vehicle: VehicleWithCustomer) => {
+    setEditing(vehicle);
+    setModalOpen(true);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">
+            Quản lý Phương tiện (Xe)
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Tra cứu nhanh theo biển số (không phân biệt dấu chấm/gạch ngang), liên kết chủ xe và lịch sử bảo dưỡng ({initialVehicles.length} xe).
+          </p>
+        </div>
+
+        <Button type="button" onClick={openCreate}>
+          <Plus className="h-4 w-4" />
+          Thêm phương tiện
+        </Button>
+      </div>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Nhập biển số (VD: 30k12345), dòng xe, số VIN hoặc tên/SĐT chủ xe..."
+              className="pl-9"
+            />
+          </div>
+
+          <Select value={brandFilter} onValueChange={setBrandFilter}>
+            <SelectTrigger className="sm:w-52">
+              <SelectValue placeholder="Tất cả hãng xe" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Tất cả hãng xe</SelectItem>
+              {uniqueBrands.map((brand) => (
+                <SelectItem key={brand} value={brand}>
+                  {brand}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card className="overflow-hidden">
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+            <Car className="h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-sm font-semibold text-slate-700">
+              Không tìm thấy phương tiện nào khớp bộ lọc
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Bạn có thể bấm &ldquo;Thêm phương tiện&rdquo; để đăng ký xe mới cho khách hàng.
+            </p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Biển số</TableHead>
+                <TableHead>Hãng &amp; Dòng xe</TableHead>
+                <TableHead>Chủ sở hữu</TableHead>
+                <TableHead>Số khung (VIN)</TableHead>
+                <TableHead className="text-right">ODO gần nhất</TableHead>
+                <TableHead className="text-right">Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((vehicle) => (
+                <TableRow key={vehicle.id}>
+                  <TableCell className="whitespace-nowrap">
+                    <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-900">
+                      {vehicle.license_plate}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <p className="font-semibold text-slate-900">
+                      {vehicle.brand} {vehicle.model}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {vehicle.year ? `Đời ${vehicle.year}` : "Chưa rõ đời"}
+                      {vehicle.color ? ` • Màu ${vehicle.color}` : ""}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    <Link
+                      href={`/customers/${vehicle.customer.id}`}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {vehicle.customer.full_name}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      {vehicle.customer.code} • {vehicle.customer.phone}
+                    </p>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-slate-600">
+                    {vehicle.vin ?? "—"}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-xs font-medium text-slate-700">
+                    {vehicle.last_odometer_km !== null
+                      ? `${formatNumber(vehicle.last_odometer_km)} km`
+                      : "—"}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setInspecting(vehicle)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Hồ sơ xe
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEdit(vehicle)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Sửa
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+
+      <VehicleFormModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        customers={customers}
+        editingVehicle={editing}
+      />
+
+      <Dialog
+        open={Boolean(inspecting)}
+        onOpenChange={(next) => !next && setInspecting(null)}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {inspecting
+                ? `Hồ sơ phương tiện: ${inspecting.license_plate}`
+                : "Hồ sơ phương tiện"}
+            </DialogTitle>
+            <DialogDescription>
+              {inspecting
+                ? `${inspecting.brand} ${inspecting.model} • Chủ xe: ${inspecting.customer.full_name}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {inspecting ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-slate-50 p-4 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">Biển số</p>
+                  <p className="font-mono font-bold text-slate-900">
+                    {inspecting.license_plate}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Chủ xe</p>
+                  <Link
+                    href={`/customers/${inspecting.customer.id}`}
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    {inspecting.customer.full_name} ({inspecting.customer.phone})
+                  </Link>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Hãng / Dòng / Đời
+                  </p>
+                  <p className="font-medium text-slate-800">
+                    {inspecting.brand} {inspecting.model}{" "}
+                    {inspecting.year ? `(${inspecting.year})` : ""}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">ODO gần nhất</p>
+                  <p className="font-medium text-slate-800">
+                    {inspecting.last_odometer_km !== null
+                      ? `${formatNumber(inspecting.last_odometer_km)} km`
+                      : "Chưa ghi nhận"}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-xs text-muted-foreground">Số khung (VIN)</p>
+                  <p className="font-mono text-xs text-slate-800">
+                    {inspecting.vin ?? "Chưa cập nhật"}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-xs text-muted-foreground">
+                    Ghi chú kỹ thuật
+                  </p>
+                  <p className="text-xs text-slate-700">
+                    {inspecting.notes ?? "Không có ghi chú."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-dashed border-slate-300 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                  <History className="h-4 w-4 text-slate-400" />
+                  Lịch sử các lần vào xưởng của xe {inspecting.license_plate}
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Chưa có lượt sửa chữa nào được ghi nhận. Khi phân hệ Tiếp nhận
+                  &amp; Lệnh sửa chữa (Giai đoạn 2–3) hoạt động, toàn bộ các lần
+                  bảo dưỡng và hạng mục đã thay thế của xe này sẽ tra cứu tại
+                  đây.
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
