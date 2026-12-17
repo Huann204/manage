@@ -1,8 +1,10 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  CalendarClock,
   Car,
   CheckCircle2,
+  ClipboardCheck,
   Cog,
   Phone,
   Users,
@@ -26,19 +28,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getFoundationStats } from "@/lib/repositories/dashboard-repo";
-import { formatNumber } from "@/lib/utils/format";
+import { formatDateTime, formatNumber } from "@/lib/utils/format";
+import { REPAIR_ORDER_STATUS_META } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
 
 const WORKSHOP_STEPS = [
-  { step: 1, title: "Đặt lịch hẹn", phase: "Giai đoạn 2" },
-  { step: 2, title: "Tiếp nhận xe", phase: "Giai đoạn 2" },
-  { step: 3, title: "Kiểm tra xe", phase: "Giai đoạn 2" },
-  { step: 4, title: "Lập báo giá", phase: "Giai đoạn 2" },
-  { step: 5, title: "Lệnh sửa chữa", phase: "Giai đoạn 3" },
-  { step: 6, title: "Phân công KTV", phase: "Giai đoạn 3" },
-  { step: 7, title: "Kiểm tra CL (QC)", phase: "Giai đoạn 3" },
-  { step: 8, title: "Bàn giao & Thanh toán", phase: "Giai đoạn 3" },
+  { step: 1, title: "Đặt lịch hẹn", phase: "Đã xong", active: true },
+  { step: 2, title: "Tiếp nhận xe", phase: "Đã xong", active: true },
+  { step: 3, title: "Kiểm tra xe", phase: "Đã xong", active: true },
+  { step: 4, title: "Lập báo giá", phase: "Đã xong", active: true },
+  { step: 5, title: "Lệnh sửa chữa", phase: "Giai đoạn 3", active: false },
+  { step: 6, title: "Phân công KTV", phase: "Giai đoạn 3", active: false },
+  { step: 7, title: "Kiểm tra CL (QC)", phase: "Giai đoạn 3", active: false },
+  { step: 8, title: "Bàn giao & Thanh toán", phase: "Giai đoạn 3", active: false },
 ];
 
 export default async function DashboardPage() {
@@ -46,36 +49,36 @@ export default async function DashboardPage() {
 
   const cards = [
     {
-      label: "Khách hàng",
-      value: stats.totalCustomers,
-      sub: "Hồ sơ đã lưu",
-      href: "/customers",
-      icon: Users,
+      label: "Lịch hẹn chờ xử lý",
+      value: stats.pendingAppointments,
+      sub: "Chờ xác nhận / sắp đến",
+      href: "/appointments",
+      icon: CalendarClock,
       accent: "bg-blue-50 text-blue-600",
     },
     {
-      label: "Phương tiện",
-      value: stats.totalVehicles,
-      sub: "Xe theo chủ sở hữu",
-      href: "/vehicles",
-      icon: Car,
+      label: "Xe đang tại xưởng",
+      value: stats.activeRepairOrders,
+      sub: "Hồ sơ đang xử lý",
+      href: "/receptions",
+      icon: ClipboardCheck,
+      accent: "bg-amber-50 text-amber-600",
+    },
+    {
+      label: "Khách hàng & Xe",
+      value: `${stats.totalCustomers} / ${stats.totalVehicles}`,
+      sub: "Khách hàng / Phương tiện",
+      href: "/customers",
+      icon: Users,
       accent: "bg-indigo-50 text-indigo-600",
     },
     {
-      label: "Dịch vụ báo giá",
-      value: `${stats.activeServices}/${stats.totalServices}`,
-      sub: "Đang áp dụng",
+      label: "Dịch vụ & Phụ tùng",
+      value: `${stats.activeServices} / ${stats.activeParts}`,
+      sub: "Đang dùng trong báo giá",
       href: "/catalog/services",
       icon: Wrench,
       accent: "bg-emerald-50 text-emerald-600",
-    },
-    {
-      label: "Phụ tùng",
-      value: `${stats.activeParts}/${stats.totalParts}`,
-      sub: "Đang sử dụng",
-      href: "/catalog/parts",
-      icon: Cog,
-      accent: "bg-amber-50 text-amber-600",
     },
   ];
 
@@ -86,25 +89,25 @@ export default async function DashboardPage() {
           <div>
             <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-50">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Giai đoạn 1: Dữ liệu gốc
+              Giai đoạn 2B: Lịch hẹn – Tiếp nhận – Kiểm tra – Báo giá
             </Badge>
             <h2 className="mt-2 text-lg font-bold text-slate-900 sm:text-xl">
-              Tổng quan Dữ liệu Xưởng Ô tô
+              Tổng quan Hoạt động Xưởng Ô tô
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              Quản lý tập trung hồ sơ khách hàng, phương tiện và bảng đơn giá chuẩn phục vụ tiếp nhận và báo giá nhanh.
+              Theo dõi lịch hẹn sắp đến, xe đang tiếp nhận/kiểm tra tại xưởng và tra cứu nhanh danh mục chuẩn.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Button asChild className="h-10 sm:h-9">
-              <Link href="/customers">
-                Khách &amp; Xe
+              <Link href="/receptions">
+                Tiếp nhận xe
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
             <Button variant="outline" asChild className="h-10 sm:h-9">
-              <Link href="/catalog/services">Bảng giá DV</Link>
+              <Link href="/quotations">Báo giá</Link>
             </Button>
           </div>
         </CardContent>
@@ -143,19 +146,35 @@ export default async function DashboardPage() {
         })}
       </div>
 
+      {/* Lối tắt nhanh cho mobile sang Danh mục Dịch vụ / Phụ tùng */}
+      <div className="grid grid-cols-2 gap-2.5 lg:hidden">
+        <Button variant="outline" asChild className="h-10 justify-start bg-white">
+          <Link href="/catalog/services">
+            <Wrench className="h-4 w-4 text-emerald-600" />
+            Danh mục Dịch vụ
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="h-10 justify-start bg-white">
+          <Link href="/catalog/parts">
+            <Cog className="h-4 w-4 text-amber-600" />
+            Danh mục Phụ tùng
+          </Link>
+        </Button>
+      </div>
+
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-3 sm:p-5 sm:pb-3">
             <div>
               <CardTitle className="text-sm sm:text-base">
-                Phương tiện gần đây trong hồ sơ
+                Hồ sơ lượt xe đang xử lý tại xưởng
               </CardTitle>
               <CardDescription className="mt-0.5">
-                Tra cứu nhanh biển số, hãng xe và thông tin chủ sở hữu
+                Bấm vào từng hồ sơ để xem phiếu tiếp nhận và ghi nhận kiểm tra xe
               </CardDescription>
             </div>
             <Link
-              href="/vehicles"
+              href="/receptions"
               className="shrink-0 text-xs font-semibold text-primary hover:underline"
             >
               Xem tất cả →
@@ -163,94 +182,89 @@ export default async function DashboardPage() {
           </CardHeader>
 
           <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-            {/* Danh sách thẻ tối ưu cho điện thoại */}
             <div className="space-y-2.5 md:hidden">
-              {stats.recentVehicles.map((v) => (
-                <div
-                  key={v.id}
-                  className="rounded-lg border border-slate-200 bg-slate-50/70 p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-block rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-xs font-bold text-slate-900">
-                      {v.license_plate}
-                    </span>
-                    <span className="text-xs font-medium text-slate-600">
-                      {v.last_odometer_km !== null
-                        ? `${formatNumber(v.last_odometer_km)} km`
-                        : "Chưa rõ ODO"}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-slate-900">
-                    {v.brand} {v.model}{" "}
-                    <span className="font-normal text-xs text-muted-foreground">
-                      {v.year ? `(${v.year})` : ""}
-                    </span>
-                  </p>
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
-                    <Link
-                      href={`/customers/${v.customer.id}`}
-                      className="truncate font-medium text-primary hover:underline"
-                    >
-                      {v.customer.full_name}
-                    </Link>
-                    <a
-                      href={`tel:${v.customer.phone}`}
-                      className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-700"
-                    >
-                      <Phone className="h-3 w-3 text-slate-400" />
-                      {v.customer.phone}
-                    </a>
-                  </div>
-                </div>
-              ))}
+              {stats.recentRepairOrders.map((ro) => {
+                const meta = REPAIR_ORDER_STATUS_META[ro.status];
+                return (
+                  <Link
+                    key={ro.id}
+                    href={`/receptions/${ro.id}`}
+                    className="block rounded-lg border border-slate-200 bg-slate-50/70 p-3 active:bg-slate-100"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-primary">
+                        {ro.code}
+                      </span>
+                      <Badge variant={meta.variant}>{meta.label}</Badge>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-xs font-bold text-slate-900">
+                        {ro.vehicle.license_plate}
+                      </span>
+                      <span className="text-xs font-medium text-slate-700">
+                        {ro.vehicle.brand} {ro.vehicle.model}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 line-clamp-1 text-xs text-slate-600">
+                      {ro.customer_request}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>{ro.customer.full_name}</span>
+                      <span>{ro.inspection_count} hạng mục KT</span>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
 
-            {/* Bảng đầy đủ cho tablet / desktop */}
             <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Biển số</TableHead>
-                    <TableHead>Hãng / Dòng xe</TableHead>
-                    <TableHead>Chủ xe</TableHead>
-                    <TableHead className="text-right">ODO gần nhất</TableHead>
+                    <TableHead>Hồ sơ</TableHead>
+                    <TableHead>Biển số &amp; Xe</TableHead>
+                    <TableHead>Khách hàng</TableHead>
+                    <TableHead className="text-center">Trạng thái</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {stats.recentVehicles.map((v) => (
-                    <TableRow key={v.id}>
-                      <TableCell className="font-mono text-xs font-bold">
-                        <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-slate-900">
-                          {v.license_plate}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <p className="font-medium text-slate-900">
-                          {v.brand} {v.model}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {v.year ? `Đời ${v.year}` : "Chưa rõ đời"}
-                          {v.color ? ` • ${v.color}` : ""}
-                        </p>
-                      </TableCell>
-                      <TableCell>
-                        <Link
-                          href={`/customers/${v.customer.id}`}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          {v.customer.full_name}
-                        </Link>
-                        <p className="text-xs text-muted-foreground">
-                          {v.customer.phone}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-right text-xs text-slate-600">
-                        {v.last_odometer_km !== null
-                          ? `${formatNumber(v.last_odometer_km)} km`
-                          : "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {stats.recentRepairOrders.map((ro) => {
+                    const meta = REPAIR_ORDER_STATUS_META[ro.status];
+                    return (
+                      <TableRow key={ro.id}>
+                        <TableCell className="whitespace-nowrap">
+                          <Link
+                            href={`/receptions/${ro.id}`}
+                            className="font-mono text-xs font-bold text-primary hover:underline"
+                          >
+                            {ro.code}
+                          </Link>
+                          <p className="text-[11px] text-muted-foreground">
+                            {formatDateTime(ro.received_at)}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2 py-0.5 font-mono text-xs font-bold text-slate-900">
+                            {ro.vehicle.license_plate}
+                          </span>
+                          <p className="mt-0.5 text-xs text-slate-700">
+                            {ro.vehicle.brand} {ro.vehicle.model}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {ro.customer.full_name}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            ODO {formatNumber(ro.odometer_km)} km • {ro.inspection_count} KT
+                          </p>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-center">
+                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -260,10 +274,10 @@ export default async function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
             <CardTitle className="text-sm sm:text-base">
-              Kiến trúc Quy trình 8 bước tại xưởng
+              Tiến độ Quy trình 8 bước tại xưởng
             </CardTitle>
             <CardDescription>
-              Dữ liệu Khách &amp; Xe + Danh mục Giai đoạn 1 sẽ cấp dữ liệu trực tiếp cho các bước dưới đây:
+              Đã hoàn thành Bước 1–4 (Lịch hẹn, Tiếp nhận, Kiểm tra, Báo giá):
             </CardDescription>
           </CardHeader>
 
@@ -275,12 +289,21 @@ export default async function DashboardPage() {
                   className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
                 >
                   <span className="flex items-center gap-2.5 font-medium text-slate-700">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-700">
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                        item.active
+                          ? "bg-emerald-600 text-white"
+                          : "bg-slate-200 text-slate-700"
+                      }`}
+                    >
                       {item.step}
                     </span>
                     {item.title}
                   </span>
-                  <Badge variant="outline" className="text-[11px]">
+                  <Badge
+                    variant={item.active ? "success" : "outline"}
+                    className="text-[11px]"
+                  >
                     {item.phase}
                   </Badge>
                 </li>
@@ -289,6 +312,66 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Bảng phương tiện gần đây giữ nguyên cho tra cứu nhanh */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-3 sm:p-5 sm:pb-3">
+          <div>
+            <CardTitle className="text-sm sm:text-base">
+              Phương tiện trong hồ sơ xưởng
+            </CardTitle>
+            <CardDescription className="mt-0.5">
+              Tra cứu nhanh biển số, chủ xe và số km ODO gần nhất
+            </CardDescription>
+          </div>
+          <Link
+            href="/vehicles"
+            className="shrink-0 text-xs font-semibold text-primary hover:underline"
+          >
+            Tất cả xe →
+          </Link>
+        </CardHeader>
+        <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {stats.recentVehicles.map((v) => (
+              <div
+                key={v.id}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-block rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-xs font-bold text-slate-900">
+                    {v.license_plate}
+                  </span>
+                  <span className="text-xs font-medium text-slate-600">
+                    {v.last_odometer_km !== null
+                      ? `${formatNumber(v.last_odometer_km)} km`
+                      : "Chưa rõ ODO"}
+                  </span>
+                </div>
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <Car className="h-3.5 w-3.5 text-slate-400" />
+                  {v.brand} {v.model}
+                </p>
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                  <Link
+                    href={`/customers/${v.customer.id}`}
+                    className="truncate font-medium text-primary hover:underline"
+                  >
+                    {v.customer.full_name}
+                  </Link>
+                  <a
+                    href={`tel:${v.customer.phone}`}
+                    className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-700"
+                  >
+                    <Phone className="h-3 w-3 text-slate-400" />
+                    {v.customer.phone}
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

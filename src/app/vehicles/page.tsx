@@ -1,13 +1,15 @@
 import { VehiclesClient } from "@/components/vehicles/VehiclesClient";
 import { listCustomers } from "@/lib/repositories/customers-repo";
+import { listRepairOrders } from "@/lib/repositories/receptions-repo";
 import { listVehicles } from "@/lib/repositories/vehicles-repo";
 
 export const dynamic = "force-dynamic";
 
 export default async function VehiclesPage() {
-  const [vehicles, customers] = await Promise.all([
+  const [vehicles, customers, repairOrders] = await Promise.all([
     listVehicles(),
     listCustomers(),
+    listRepairOrders(),
   ]);
 
   const customerOptions = customers.map((c) => ({
@@ -18,6 +20,10 @@ export default async function VehiclesPage() {
   }));
 
   return (
-    <VehiclesClient initialVehicles={vehicles} customers={customerOptions} />
+    <VehiclesClient
+      initialVehicles={vehicles}
+      customers={customerOptions}
+      repairOrders={repairOrders}
+    />
   );
 }

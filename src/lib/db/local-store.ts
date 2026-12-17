@@ -18,6 +18,21 @@ export async function readLocalStore(): Promise<LocalStoreData> {
       vehicles: Array.isArray(parsed.vehicles) ? parsed.vehicles : seed.vehicles,
       services: Array.isArray(parsed.services) ? parsed.services : seed.services,
       parts: Array.isArray(parsed.parts) ? parsed.parts : seed.parts,
+      appointments: Array.isArray(parsed.appointments)
+        ? parsed.appointments
+        : seed.appointments,
+      repairOrders: Array.isArray(parsed.repairOrders)
+        ? parsed.repairOrders
+        : seed.repairOrders,
+      inspectionItems: Array.isArray(parsed.inspectionItems)
+        ? parsed.inspectionItems
+        : seed.inspectionItems,
+      quotations: Array.isArray(parsed.quotations)
+        ? parsed.quotations
+        : seed.quotations,
+      quotationItems: Array.isArray(parsed.quotationItems)
+        ? parsed.quotationItems
+        : seed.quotationItems,
     };
   } catch {
     const initial = createInitialSeedData();

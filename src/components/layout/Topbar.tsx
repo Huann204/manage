@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarClock,
   Car,
+  ClipboardCheck,
   ClipboardList,
   Cloud,
   Cog,
@@ -41,6 +42,9 @@ interface TopbarProps {
 
 const DRAWER_ACTIVE_LINKS = [
   { label: "Bảng điều khiển", href: "/", icon: LayoutDashboard },
+  { label: "Đặt lịch hẹn", href: "/appointments", icon: CalendarClock },
+  { label: "Tiếp nhận & Kiểm tra", href: "/receptions", icon: ClipboardCheck },
+  { label: "Báo giá & Duyệt giá", href: "/quotations", icon: FileSpreadsheet },
   { label: "Khách hàng", href: "/customers", icon: Users },
   { label: "Phương tiện (Xe)", href: "/vehicles", icon: Car },
   { label: "Dịch vụ & Tiền công", href: "/catalog/services", icon: Wrench },
@@ -48,8 +52,6 @@ const DRAWER_ACTIVE_LINKS = [
 ];
 
 const DRAWER_ROADMAP_LINKS = [
-  { label: "Lịch hẹn & Tiếp nhận", icon: CalendarClock, badge: "GĐ 2" },
-  { label: "Kiểm tra & Báo giá", icon: FileSpreadsheet, badge: "GĐ 2" },
   { label: "Lệnh sửa chữa & QC", icon: ClipboardList, badge: "GĐ 3" },
   { label: "Thu chi & Công nợ", icon: Wallet, badge: "GĐ 3" },
 ];
@@ -188,7 +190,7 @@ export function Topbar({ mode }: TopbarProps) {
             <div className="flex-1 space-y-5 overflow-y-auto p-3">
               <div>
                 <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Chức năng Giai đoạn 1
+                  Chức năng hiện có
                 </p>
                 <ul className="space-y-1">
                   {DRAWER_ACTIVE_LINKS.map((item) => {

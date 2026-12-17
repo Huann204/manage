@@ -16,6 +16,9 @@ export async function resetDemoDataAction(): Promise<ActionResult<null>> {
 
   await resetLocalStore();
   revalidatePath("/");
+  revalidatePath("/appointments");
+  revalidatePath("/receptions");
+  revalidatePath("/quotations");
   revalidatePath("/customers");
   revalidatePath("/vehicles");
   revalidatePath("/catalog/services");

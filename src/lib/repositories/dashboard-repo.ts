@@ -1,16 +1,29 @@
-import { listCustomers } from "@/lib/repositories/customers-repo";
+import { listAppointments } from "@/lib/repositories/appointments-repo";
 import { listParts, listServices } from "@/lib/repositories/catalog-repo";
+import { listCustomers } from "@/lib/repositories/customers-repo";
+import { listRepairOrders } from "@/lib/repositories/receptions-repo";
 import { listVehicles } from "@/lib/repositories/vehicles-repo";
 import { getDataMode } from "@/lib/supabase/config";
 import type { FoundationStats } from "@/types/domain";
 
 export async function getFoundationStats(): Promise<FoundationStats> {
-  const [customers, vehicles, services, parts] = await Promise.all([
-    listCustomers(),
-    listVehicles(),
-    listServices(),
-    listParts(),
-  ]);
+  const [customers, vehicles, services, parts, appointments, repairOrders] =
+    await Promise.all([
+      listCustomers(),
+      listVehicles(),
+      listServices(),
+      listParts(),
+      listAppointments(),
+      listRepairOrders(),
+    ]);
+
+  const pendingAppointments = appointments.filter(
+    (a) => a.status === "pending" || a.status === "confirmed"
+  ).length;
+
+  const activeRepairOrders = repairOrders.filter(
+    (ro) => ro.status !== "delivered" && ro.status !== "cancelled"
+  ).length;
 
   return {
     mode: getDataMode(),
@@ -20,6 +33,9 @@ export async function getFoundationStats(): Promise<FoundationStats> {
     totalServices: services.length,
     activeParts: parts.filter((p) => p.is_active).length,
     totalParts: parts.length,
+    pendingAppointments,
+    activeRepairOrders,
     recentVehicles: vehicles.slice(0, 6),
+    recentRepairOrders: repairOrders.slice(0, 6),
   };
 }

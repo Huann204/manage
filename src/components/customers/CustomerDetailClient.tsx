@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   Car,
   History,
   Mail,
@@ -17,13 +18,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VehicleFormModal } from "@/components/vehicles/VehicleFormModal";
 import { formatDateTime, formatNumber } from "@/lib/utils/format";
-import type { CustomerWithVehicles, Vehicle } from "@/types/domain";
+import {
+  REPAIR_ORDER_STATUS_META,
+  type CustomerWithVehicles,
+  type RepairOrderWithRelations,
+  type Vehicle,
+} from "@/types/domain";
 
 interface CustomerDetailClientProps {
   customer: CustomerWithVehicles;
+  repairOrders: RepairOrderWithRelations[];
 }
 
-export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
+export function CustomerDetailClient({
+  customer,
+  repairOrders,
+}: CustomerDetailClientProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
 
@@ -217,18 +227,54 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4 text-slate-400" />
                 <CardTitle className="text-sm sm:text-base">
-                  Lịch sử sửa chữa &amp; Công nợ theo khách hàng
+                  Lịch sử sửa chữa &amp; Hồ sơ vào xưởng ({repairOrders.length})
                 </CardTitle>
               </div>
             </CardHeader>
             <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-              <div className="rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-                Khi triển khai <strong>Giai đoạn 2 &amp; 3</strong> (Tiếp nhận
-                xe, Báo giá, Lệnh sửa chữa và Thanh toán), toàn bộ các lượt vào
-                xưởng của từng xe và số dư công nợ của khách hàng{" "}
-                <strong>{customer.full_name}</strong> sẽ tự động hiển thị tại
-                đây.
-              </div>
+              {repairOrders.length === 0 ? (
+                <div className="rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
+                  Khách hàng <strong>{customer.full_name}</strong> chưa có lượt
+                  vào xưởng nào. Khi tiếp nhận xe, các hồ sơ sửa chữa sẽ hiển
+                  thị tại đây.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {repairOrders.map((ro) => {
+                    const meta = REPAIR_ORDER_STATUS_META[ro.status];
+                    return (
+                      <Link
+                        key={ro.id}
+                        href={`/receptions/${ro.id}`}
+                        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 transition hover:border-blue-300 hover:bg-blue-50/30 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-primary">
+                              {ro.code}
+                            </span>
+                            <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-800">
+                              {ro.vehicle.license_plate}
+                            </span>
+                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                          </div>
+                          <p className="line-clamp-1 text-xs text-slate-700">
+                            {ro.customer_request}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Tiếp nhận: {formatDateTime(ro.received_at)} • ODO{" "}
+                            {formatNumber(ro.odometer_km)} km
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+                          Xem hồ sơ
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

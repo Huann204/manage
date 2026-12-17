@@ -2,7 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Car, Eye, History, Pencil, Phone, Plus, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  Car,
+  Eye,
+  History,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -32,17 +43,27 @@ import {
   VehicleFormModal,
   type CustomerOption,
 } from "@/components/vehicles/VehicleFormModal";
-import { formatNumber, normalizeLicensePlate } from "@/lib/utils/format";
-import type { VehicleWithCustomer } from "@/types/domain";
+import {
+  formatDateTime,
+  formatNumber,
+  normalizeLicensePlate,
+} from "@/lib/utils/format";
+import {
+  REPAIR_ORDER_STATUS_META,
+  type RepairOrderWithRelations,
+  type VehicleWithCustomer,
+} from "@/types/domain";
 
 interface VehiclesClientProps {
   initialVehicles: VehicleWithCustomer[];
   customers: CustomerOption[];
+  repairOrders: RepairOrderWithRelations[];
 }
 
 export function VehiclesClient({
   initialVehicles,
   customers,
+  repairOrders,
 }: VehiclesClientProps) {
   const [search, setSearch] = useState("");
   const [brandFilter, setBrandFilter] = useState("ALL");
@@ -388,12 +409,51 @@ export function VehiclesClient({
                   <History className="h-4 w-4 text-slate-400" />
                   Lịch sử các lần vào xưởng của xe {inspecting.license_plate}
                 </div>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  Chưa có lượt sửa chữa nào được ghi nhận. Khi phân hệ Tiếp nhận
-                  &amp; Lệnh sửa chữa (Giai đoạn 2–3) hoạt động, toàn bộ các lần
-                  bảo dưỡng và hạng mục đã thay thế của xe này sẽ tra cứu tại
-                  đây.
-                </p>
+                {(() => {
+                  const vehicleHistory = repairOrders.filter(
+                    (ro) => ro.vehicle_id === inspecting.id
+                  );
+                  if (vehicleHistory.length === 0) {
+                    return (
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        Xe này chưa có lượt tiếp nhận / sửa chữa nào được ghi nhận.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="mt-3 space-y-2">
+                      {vehicleHistory.map((ro) => {
+                        const meta = REPAIR_ORDER_STATUS_META[ro.status];
+                        return (
+                          <Link
+                            key={ro.id}
+                            href={`/receptions/${ro.id}`}
+                            className="flex items-center justify-between gap-2 rounded-md border bg-slate-50 px-3 py-2 text-xs hover:border-blue-300 hover:bg-blue-50/40"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-bold text-primary">
+                                  {ro.code}
+                                </span>
+                                <Badge variant={meta.variant}>
+                                  {meta.label}
+                                </Badge>
+                              </div>
+                              <p className="mt-1 line-clamp-1 text-slate-700">
+                                {ro.customer_request}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {formatDateTime(ro.received_at)} • ODO{" "}
+                                {formatNumber(ro.odometer_km)} km
+                              </p>
+                            </div>
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           ) : null}

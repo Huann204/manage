@@ -1,0 +1,27 @@
+import { notFound } from "next/navigation";
+import { ReceptionDetailClient } from "@/components/receptions/ReceptionDetailClient";
+import { listParts, listServices } from "@/lib/repositories/catalog-repo";
+import { getRepairOrderDetail } from "@/lib/repositories/receptions-repo";
+
+export const dynamic = "force-dynamic";
+
+export default async function ReceptionDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const [detail, services, parts] = await Promise.all([
+    getRepairOrderDetail(id),
+    listServices(),
+    listParts(),
+  ]);
+
+  if (!detail) {
+    notFound();
+  }
+
+  return (
+    <ReceptionDetailClient detail={detail} services={services} parts={parts} />
+  );
+}

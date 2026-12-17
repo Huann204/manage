@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Car, Cog, LayoutDashboard, Users, Wrench } from "lucide-react";
+import {
+  CalendarClock,
+  ClipboardCheck,
+  FileSpreadsheet,
+  LayoutDashboard,
+  Users,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BOTTOM_TABS = [
   { label: "Tổng quan", href: "/", icon: LayoutDashboard },
+  { label: "Lịch hẹn", href: "/appointments", icon: CalendarClock },
+  { label: "Tiếp nhận", href: "/receptions", icon: ClipboardCheck },
+  { label: "Báo giá", href: "/quotations", icon: FileSpreadsheet },
   { label: "Khách", href: "/customers", icon: Users },
-  { label: "Xe", href: "/vehicles", icon: Car },
-  { label: "Dịch vụ", href: "/catalog/services", icon: Wrench },
-  { label: "Phụ tùng", href: "/catalog/parts", icon: Cog },
 ];
 
 export function MobileBottomNav() {

@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarClock,
   Car,
+  ClipboardCheck,
   ClipboardList,
   Cog,
+  FileSpreadsheet,
   LayoutDashboard,
   Users,
   Wallet,
   Wrench,
-  CalendarClock,
-  FileSpreadsheet,
 } from "lucide-react";
-import { cn } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
@@ -36,6 +37,26 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Bảng điều khiển",
         href: "/",
         icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    title: "Quy trình Xưởng (GĐ 2)",
+    items: [
+      {
+        label: "Đặt lịch hẹn",
+        href: "/appointments",
+        icon: CalendarClock,
+      },
+      {
+        label: "Tiếp nhận & Kiểm tra",
+        href: "/receptions",
+        icon: ClipboardCheck,
+      },
+      {
+        label: "Báo giá & Duyệt giá",
+        href: "/quotations",
+        icon: FileSpreadsheet,
       },
     ],
   },
@@ -73,20 +94,6 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Lộ trình tiếp theo",
     items: [
       {
-        label: "Lịch hẹn & Tiếp nhận",
-        href: "#roadmap-intake",
-        icon: CalendarClock,
-        badge: "GĐ 2",
-        disabled: true,
-      },
-      {
-        label: "Kiểm tra & Báo giá",
-        href: "#roadmap-quote",
-        icon: FileSpreadsheet,
-        badge: "GĐ 2",
-        disabled: true,
-      },
-      {
         label: "Lệnh sửa chữa & QC",
         href: "#roadmap-wo",
         icon: ClipboardList,
@@ -108,7 +115,7 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
       <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
           <Car className="h-5 w-5" />
@@ -123,7 +130,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -189,9 +196,9 @@ export function Sidebar() {
 
       <div className="border-t border-slate-200 p-4">
         <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-          <p className="font-semibold text-slate-800">Giai đoạn 1 đã sẵn sàng</p>
+          <p className="font-semibold text-slate-800">Giai đoạn 2B đã sẵn sàng</p>
           <p className="mt-1 leading-relaxed text-slate-500">
-            Dữ liệu gốc Khách hàng, Xe và Danh mục Báo giá làm nền tảng cho quy trình xưởng.
+            Lập báo giá chính/bổ sung, khách duyệt từng hạng mục và xuất phiếu Excel (.xlsx).
           </p>
         </div>
       </div>
