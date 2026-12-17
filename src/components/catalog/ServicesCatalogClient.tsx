@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Wrench,
+  X,
 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -172,157 +173,250 @@ export function ServicesCatalogClient({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
             Danh mục Dịch vụ &amp; Tiền công
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Quản lý tên dịch vụ, nội dung công việc và đơn giá chuẩn để chọn nhanh và thống nhất giá khi lập báo giá.
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Quản lý tên dịch vụ, nội dung công việc và đơn giá chuẩn để thống nhất khi báo giá.
           </p>
         </div>
 
-        <Button type="button" onClick={openCreate}>
+        <Button
+          type="button"
+          onClick={openCreate}
+          className="h-10 w-full sm:h-9 sm:w-auto"
+        >
           <Plus className="h-4 w-4" />
           Thêm dịch vụ
         </Button>
       </div>
 
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+        <CardContent className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo mã, tên dịch vụ hoặc nội dung công việc..."
-              className="pl-9"
+              placeholder="Tìm theo mã, tên dịch vụ hoặc nội dung..."
+              className="pl-9 pr-9"
             />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Xóa từ khóa"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
           </div>
 
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="sm:w-52">
-              <SelectValue placeholder="Tất cả nhóm dịch vụ" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Tất cả nhóm dịch vụ</SelectItem>
-              {SERVICE_CATEGORIES.map((cat) => (
-                <SelectItem key={cat} value={cat}>
-                  {cat}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="sm:w-52">
+                <SelectValue placeholder="Nhóm dịch vụ" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Tất cả nhóm DV</SelectItem>
+                {SERVICE_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {cat}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-          <Select
-            value={statusFilter}
-            onValueChange={(v) =>
-              setStatusFilter(v as "ALL" | "ACTIVE" | "INACTIVE")
-            }
-          >
-            <SelectTrigger className="sm:w-44">
-              <SelectValue placeholder="Tất cả trạng thái" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-              <SelectItem value="ACTIVE">Đang áp dụng</SelectItem>
-              <SelectItem value="INACTIVE">Ngừng sử dụng</SelectItem>
-            </SelectContent>
-          </Select>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) =>
+                setStatusFilter(v as "ALL" | "ACTIVE" | "INACTIVE")
+              }
+            >
+              <SelectTrigger className="sm:w-44">
+                <SelectValue placeholder="Trạng thái" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                <SelectItem value="ACTIVE">Đang áp dụng</SelectItem>
+                <SelectItem value="INACTIVE">Ngừng sử dụng</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        {filtered.length === 0 ? (
+      {filtered.length === 0 ? (
+        <Card>
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
             <Wrench className="h-10 w-10 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
               Không có dịch vụ nào phù hợp bộ lọc
             </p>
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mã DV</TableHead>
-                <TableHead>Tên dịch vụ &amp; Nội dung công việc</TableHead>
-                <TableHead>Nhóm</TableHead>
-                <TableHead className="text-right">Đơn giá chuẩn</TableHead>
-                <TableHead className="text-center">Trạng thái</TableHead>
-                <TableHead className="text-right">Thao tác</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((item) => (
-                <TableRow
-                  key={item.id}
-                  className={cn(!item.is_active && "bg-slate-50/50 opacity-75")}
-                >
-                  <TableCell className="whitespace-nowrap font-mono text-xs font-bold text-slate-700">
-                    {item.service_code}
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-semibold text-slate-900">{item.name}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {item.description}
+        </Card>
+      ) : (
+        <>
+          {/* Danh sách Thẻ cho điện thoại */}
+          <div className="space-y-3 md:hidden">
+            {filtered.map((item) => (
+              <Card
+                key={item.id}
+                className={cn(!item.is_active && "bg-slate-50/70 opacity-80")}
+              >
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-slate-700">
+                        {item.service_code}
+                      </span>
+                      {item.is_active ? (
+                        <Badge variant="success">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Đang áp dụng
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">
+                          <Ban className="h-3 w-3" />
+                          Ngừng dùng
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="text-sm font-bold text-primary">
+                      {formatCurrency(item.standard_price)}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      {item.name}
                     </p>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <Badge variant="secondary" className="rounded-md">
+                    <Badge variant="secondary" className="mt-1.5 rounded-md">
                       {item.category}
                     </Badge>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right font-semibold text-slate-900">
-                    {formatCurrency(item.standard_price)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-center">
-                    {item.is_active ? (
-                      <Badge variant="success">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Đang áp dụng
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">
-                        <Ban className="h-3 w-3" />
-                        Ngừng dùng
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEdit(item)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Sửa
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isPending}
-                        onClick={() => handleToggleActive(item)}
-                        className={cn(
-                          item.is_active
-                            ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                        )}
-                      >
-                        {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
-                      </Button>
-                    </div>
-                  </TableCell>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 border-t pt-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => openEdit(item)}
+                      className="h-9"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Sửa
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isPending}
+                      onClick={() => handleToggleActive(item)}
+                      className={cn(
+                        "h-9",
+                        item.is_active
+                          ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      )}
+                    >
+                      {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Bảng đầy đủ cho tablet / desktop */}
+          <Card className="hidden overflow-hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Mã DV</TableHead>
+                  <TableHead>Tên dịch vụ &amp; Nội dung công việc</TableHead>
+                  <TableHead>Nhóm</TableHead>
+                  <TableHead className="text-right">Đơn giá chuẩn</TableHead>
+                  <TableHead className="text-center">Trạng thái</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((item) => (
+                  <TableRow
+                    key={item.id}
+                    className={cn(!item.is_active && "bg-slate-50/50 opacity-75")}
+                  >
+                    <TableCell className="whitespace-nowrap font-mono text-xs font-bold text-slate-700">
+                      {item.service_code}
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-semibold text-slate-900">{item.name}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                        {item.description}
+                      </p>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <Badge variant="secondary" className="rounded-md">
+                        {item.category}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-semibold text-slate-900">
+                      {formatCurrency(item.standard_price)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-center">
+                      {item.is_active ? (
+                        <Badge variant="success">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Đang áp dụng
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">
+                          <Ban className="h-3 w-3" />
+                          Ngừng dùng
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(item)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Sửa
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isPending}
+                          onClick={() => handleToggleActive(item)}
+                          className={cn(
+                            item.is_active
+                              ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          )}
+                        >
+                          {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        </>
+      )}
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="max-w-xl">
@@ -428,6 +522,7 @@ export function ServicesCatalogClient({
                 <Input
                   id="standard_price"
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   step={1000}
                   {...form.register("standard_price")}
@@ -439,7 +534,7 @@ export function ServicesCatalogClient({
                 ) : null}
               </div>
 
-              <div className="flex items-end pb-2">
+              <div className="flex items-end pb-1 sm:pb-2">
                 <Controller
                   control={form.control}
                   name="is_active"

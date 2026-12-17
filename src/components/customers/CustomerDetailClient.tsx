@@ -38,20 +38,20 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="icon" asChild>
+          <Button variant="outline" size="icon" asChild className="shrink-0">
             <Link href="/customers" title="Quay lại danh sách khách hàng">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge className="rounded bg-blue-50 font-mono font-bold text-blue-700 hover:bg-blue-50">
                 {customer.code}
               </Badge>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="truncate text-lg font-bold text-slate-900 sm:text-xl">
                 {customer.full_name}
               </h2>
             </div>
@@ -61,20 +61,24 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
           </div>
         </div>
 
-        <Button type="button" onClick={openAddVehicle}>
+        <Button
+          type="button"
+          onClick={openAddVehicle}
+          className="h-10 w-full sm:h-9 sm:w-auto"
+        >
           <Plus className="h-4 w-4" />
           Thêm xe cho khách này
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-bold uppercase tracking-wide text-slate-500">
+          <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
+            <CardTitle className="text-xs font-bold uppercase tracking-wide text-slate-500">
               Thông tin liên hệ
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-4 pt-0 sm:p-5 sm:pt-0">
             <dl className="space-y-3 text-sm">
               <div className="flex items-start gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
@@ -82,17 +86,31 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
                   <dt className="text-xs text-muted-foreground">
                     Số điện thoại
                   </dt>
-                  <dd className="font-semibold text-slate-900">
-                    {customer.phone}
+                  <dd>
+                    <a
+                      href={`tel:${customer.phone}`}
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      {customer.phone}
+                    </a>
                   </dd>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">Email</dt>
-                  <dd className="text-slate-800">
-                    {customer.email ?? "Chưa cập nhật"}
+                  <dd className="truncate text-slate-800">
+                    {customer.email ? (
+                      <a
+                        href={`mailto:${customer.email}`}
+                        className="hover:underline"
+                      >
+                        {customer.email}
+                      </a>
+                    ) : (
+                      "Chưa cập nhật"
+                    )}
                   </dd>
                 </div>
               </div>
@@ -119,14 +137,14 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
           </CardContent>
         </Card>
 
-        <div className="space-y-6 lg:col-span-2">
+        <div className="space-y-4 sm:space-y-6 lg:col-span-2">
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
               <CardTitle>
                 Danh sách xe sở hữu ({customer.vehicles.length})
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
               {customer.vehicles.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center">
                   <Car className="mx-auto h-8 w-8 text-slate-300" />
@@ -182,7 +200,7 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
                           </strong>
                         </span>
                         {v.vin ? (
-                          <span className="col-span-2 font-mono text-[11px] text-slate-500">
+                          <span className="col-span-2 break-all font-mono text-[11px] text-slate-500">
                             VIN: {v.vin}
                           </span>
                         ) : null}
@@ -195,16 +213,16 @@ export function CustomerDetailClient({ customer }: CustomerDetailClientProps) {
           </Card>
 
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4 text-slate-400" />
-                <CardTitle>
+                <CardTitle className="text-sm sm:text-base">
                   Lịch sử sửa chữa &amp; Công nợ theo khách hàng
                 </CardTitle>
               </div>
             </CardHeader>
-            <CardContent>
-              <div className="rounded-lg bg-slate-50 p-4 text-xs text-slate-600">
+            <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
+              <div className="rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
                 Khi triển khai <strong>Giai đoạn 2 &amp; 3</strong> (Tiếp nhận
                 xe, Báo giá, Lệnh sửa chữa và Thanh toán), toàn bộ các lượt vào
                 xưởng của từng xe và số dư công nợ của khách hàng{" "}

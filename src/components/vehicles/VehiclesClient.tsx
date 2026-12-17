@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Car, Eye, History, Pencil, Plus, Search } from "lucide-react";
+import { Car, Eye, History, Pencil, Phone, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -82,34 +82,48 @@ export function VehiclesClient({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
             Quản lý Phương tiện (Xe)
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Tra cứu nhanh theo biển số (không phân biệt dấu chấm/gạch ngang), liên kết chủ xe và lịch sử bảo dưỡng ({initialVehicles.length} xe).
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Tra cứu nhanh biển số, liên kết chủ xe và lịch sử bảo dưỡng ({initialVehicles.length} xe).
           </p>
         </div>
 
-        <Button type="button" onClick={openCreate}>
+        <Button
+          type="button"
+          onClick={openCreate}
+          className="h-10 w-full sm:h-9 sm:w-auto"
+        >
           <Plus className="h-4 w-4" />
           Thêm phương tiện
         </Button>
       </div>
 
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+        <CardContent className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nhập biển số (VD: 30k12345), dòng xe, số VIN hoặc tên/SĐT chủ xe..."
-              className="pl-9"
+              placeholder="Nhập biển số (VD: 30k12345), dòng xe, chủ xe..."
+              className="pl-9 pr-9"
             />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Xóa từ khóa"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
           </div>
 
           <Select value={brandFilter} onValueChange={setBrandFilter}>
@@ -128,8 +142,8 @@ export function VehiclesClient({
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        {filtered.length === 0 ? (
+      {filtered.length === 0 ? (
+        <Card>
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
             <Car className="h-10 w-10 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
@@ -139,82 +153,159 @@ export function VehiclesClient({
               Bạn có thể bấm &ldquo;Thêm phương tiện&rdquo; để đăng ký xe mới cho khách hàng.
             </p>
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Biển số</TableHead>
-                <TableHead>Hãng &amp; Dòng xe</TableHead>
-                <TableHead>Chủ sở hữu</TableHead>
-                <TableHead>Số khung (VIN)</TableHead>
-                <TableHead className="text-right">ODO gần nhất</TableHead>
-                <TableHead className="text-right">Thao tác</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((vehicle) => (
-                <TableRow key={vehicle.id}>
-                  <TableCell className="whitespace-nowrap">
-                    <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-900">
+        </Card>
+      ) : (
+        <>
+          {/* Danh sách Thẻ cho điện thoại */}
+          <div className="space-y-3 md:hidden">
+            {filtered.map((vehicle) => (
+              <Card key={vehicle.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2.5 py-0.5 font-mono text-sm font-bold text-slate-900">
                       {vehicle.license_plate}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-semibold text-slate-900">
+                    <span className="text-xs font-medium text-slate-600">
+                      {vehicle.last_odometer_km !== null
+                        ? `ODO: ${formatNumber(vehicle.last_odometer_km)} km`
+                        : "Chưa rõ ODO"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p className="text-base font-bold text-slate-900">
                       {vehicle.brand} {vehicle.model}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {vehicle.year ? `Đời ${vehicle.year}` : "Chưa rõ đời"}
                       {vehicle.color ? ` • Màu ${vehicle.color}` : ""}
                     </p>
-                  </TableCell>
-                  <TableCell>
+                    {vehicle.vin ? (
+                      <p className="mt-1 break-all font-mono text-[11px] text-slate-500">
+                        VIN: {vehicle.vin}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
                     <Link
                       href={`/customers/${vehicle.customer.id}`}
-                      className="font-medium text-primary hover:underline"
+                      className="truncate font-semibold text-primary hover:underline"
                     >
                       {vehicle.customer.full_name}
                     </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {vehicle.customer.code} • {vehicle.customer.phone}
-                    </p>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-slate-600">
-                    {vehicle.vin ?? "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-xs font-medium text-slate-700">
-                    {vehicle.last_odometer_km !== null
-                      ? `${formatNumber(vehicle.last_odometer_km)} km`
-                      : "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setInspecting(vehicle)}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Hồ sơ xe
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEdit(vehicle)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Sửa
-                      </Button>
-                    </div>
-                  </TableCell>
+                    <a
+                      href={`tel:${vehicle.customer.phone}`}
+                      className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-700"
+                    >
+                      <Phone className="h-3 w-3 text-slate-400" />
+                      {vehicle.customer.phone}
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 border-t pt-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setInspecting(vehicle)}
+                      className="h-9"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Hồ sơ xe
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => openEdit(vehicle)}
+                      className="h-9"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Sửa
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Bảng đầy đủ cho tablet / desktop */}
+          <Card className="hidden overflow-hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Biển số</TableHead>
+                  <TableHead>Hãng &amp; Dòng xe</TableHead>
+                  <TableHead>Chủ sở hữu</TableHead>
+                  <TableHead>Số khung (VIN)</TableHead>
+                  <TableHead className="text-right">ODO gần nhất</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((vehicle) => (
+                  <TableRow key={vehicle.id}>
+                    <TableCell className="whitespace-nowrap">
+                      <span className="inline-block rounded border border-slate-300 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-900">
+                        {vehicle.license_plate}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-semibold text-slate-900">
+                        {vehicle.brand} {vehicle.model}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {vehicle.year ? `Đời ${vehicle.year}` : "Chưa rõ đời"}
+                        {vehicle.color ? ` • Màu ${vehicle.color}` : ""}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/customers/${vehicle.customer.id}`}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {vehicle.customer.full_name}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">
+                        {vehicle.customer.code} • {vehicle.customer.phone}
+                      </p>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-slate-600">
+                      {vehicle.vin ?? "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-xs font-medium text-slate-700">
+                      {vehicle.last_odometer_km !== null
+                        ? `${formatNumber(vehicle.last_odometer_km)} km`
+                        : "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setInspecting(vehicle)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Hồ sơ xe
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(vehicle)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Sửa
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        </>
+      )}
 
       <VehicleFormModal
         open={modalOpen}
@@ -243,7 +334,7 @@ export function VehiclesClient({
 
           {inspecting ? (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-slate-50 p-4 text-sm">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border bg-slate-50 p-4 text-sm sm:grid-cols-2">
                 <div>
                   <p className="text-xs text-muted-foreground">Biển số</p>
                   <p className="font-mono font-bold text-slate-900">
@@ -276,13 +367,13 @@ export function VehiclesClient({
                       : "Chưa ghi nhận"}
                   </p>
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground">Số khung (VIN)</p>
-                  <p className="font-mono text-xs text-slate-800">
+                  <p className="break-all font-mono text-xs text-slate-800">
                     {inspecting.vin ?? "Chưa cập nhật"}
                   </p>
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground">
                     Ghi chú kỹ thuật
                   </p>
