@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { getCurrentUser } from "@/lib/auth/session";
-
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "AutoCare DMS | Quản lý Xưởng Sửa chữa & Bảo dưỡng Ô tô",
