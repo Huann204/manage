@@ -30,6 +30,10 @@
     @apply border-border;
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
     height: 100%;
@@ -38,6 +42,12 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+}
+
+/* Giữ cố định gutter thanh cuộn khi Radix Dialog/Select khóa cuộn body */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
 }
 
 ::-webkit-scrollbar {
