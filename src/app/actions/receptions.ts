@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   addInspectionItem,
   createRepairOrder,
@@ -44,6 +45,7 @@ export async function createReceptionAction(
   }
 
   try {
+    await requirePermission("receptions:manage");
     const created = await createRepairOrder(parsed.data);
     revalidatePath("/");
     revalidatePath("/appointments");
@@ -69,6 +71,7 @@ export async function updateReceptionStatusAction(
   nextStatus: Extract<RepairOrderStatus, "received" | "inspecting" | "cancelled">
 ): Promise<ActionResult<RepairOrder>> {
   try {
+    await requirePermission("receptions:manage");
     const updated = await updateRepairOrderStatus(id, nextStatus);
     revalidatePath("/");
     revalidatePath("/receptions");
@@ -103,6 +106,7 @@ export async function addInspectionItemAction(
   }
 
   try {
+    await requirePermission("inspections:manage");
     const created = await addInspectionItem(repairOrderId, parsed.data);
     revalidatePath("/");
     revalidatePath("/receptions");
@@ -128,6 +132,7 @@ export async function deleteInspectionItemAction(
   itemId: string
 ): Promise<ActionResult<null>> {
   try {
+    await requirePermission("inspections:manage");
     await deleteInspectionItem(repairOrderId, itemId);
     revalidatePath("/receptions");
     revalidatePath(`/receptions/${repairOrderId}`);

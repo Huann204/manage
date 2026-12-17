@@ -84,6 +84,7 @@ interface QuotationWorkspaceProps {
   quotations: QuotationWithItems[];
   services: ServiceCatalogItem[];
   parts: PartCatalogItem[];
+  readOnly?: boolean;
 }
 
 export function QuotationWorkspace({
@@ -93,6 +94,7 @@ export function QuotationWorkspace({
   quotations,
   services,
   parts,
+  readOnly = false,
 }: QuotationWorkspaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -396,16 +398,18 @@ export function QuotationWorkspace({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateQuoteModal}
-          className="h-10 w-full shrink-0 sm:h-9 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          {hasMainQuotation
-            ? "Tạo báo giá bổ sung"
-            : "Lập báo giá chính"}
-        </Button>
+        {!readOnly ? (
+          <Button
+            type="button"
+            onClick={openCreateQuoteModal}
+            className="h-10 w-full shrink-0 sm:h-9 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            {hasMainQuotation
+              ? "Tạo báo giá bổ sung"
+              : "Lập báo giá chính"}
+          </Button>
+        ) : null}
       </div>
 
       {quotations.length === 0 ? (
@@ -451,16 +455,18 @@ export function QuotationWorkspace({
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => openAddItemModal(q.id)}
-                      className="h-9 flex-1 sm:flex-none"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Thêm hạng mục
-                    </Button>
-                    {q.status === "draft" && q.items.length > 0 ? (
+                    {!readOnly ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => openAddItemModal(q.id)}
+                        className="h-9 flex-1 sm:flex-none"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Thêm hạng mục
+                      </Button>
+                    ) : null}
+                    {!readOnly && q.status === "draft" && q.items.length > 0 ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -572,63 +578,65 @@ export function QuotationWorkspace({
                               </p>
                             ) : null}
 
-                            <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-2.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={
-                                  item.approval_status === "approved"
-                                    ? "default"
-                                    : "outline"
-                                }
-                                disabled={isPending}
-                                onClick={() =>
-                                  handleQuickApproval(q.id, item, "approved")
-                                }
-                                className="h-8 flex-1 text-xs"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                Đồng ý
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={
-                                  item.approval_status === "rejected"
-                                    ? "destructive"
-                                    : "outline"
-                                }
-                                disabled={isPending}
-                                onClick={() =>
-                                  handleQuickApproval(q.id, item, "rejected")
-                                }
-                                className="h-8 flex-1 text-xs"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                                Từ chối
-                              </Button>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="outline"
-                                onClick={() => openEditItemModal(q.id, item)}
-                                className="h-8 w-8"
-                                title="Sửa hạng mục"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="outline"
-                                disabled={isPending}
-                                onClick={() => handleDeleteItem(q.id, item.id)}
-                                className="h-8 w-8 text-red-600 hover:bg-red-50"
-                                title="Xóa hạng mục"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
+                            {!readOnly ? (
+                              <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-2.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    item.approval_status === "approved"
+                                      ? "default"
+                                      : "outline"
+                                  }
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleQuickApproval(q.id, item, "approved")
+                                  }
+                                  className="h-8 flex-1 text-xs"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  Đồng ý
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    item.approval_status === "rejected"
+                                      ? "destructive"
+                                      : "outline"
+                                  }
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleQuickApproval(q.id, item, "rejected")
+                                  }
+                                  className="h-8 flex-1 text-xs"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                  Từ chối
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="outline"
+                                  onClick={() => openEditItemModal(q.id, item)}
+                                  className="h-8 w-8"
+                                  title="Sửa hạng mục"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="outline"
+                                  disabled={isPending}
+                                  onClick={() => handleDeleteItem(q.id, item.id)}
+                                  className="h-8 w-8 text-red-600 hover:bg-red-50"
+                                  title="Xóa hạng mục"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            ) : null}
                           </div>
                         );
                       })}
@@ -696,101 +704,121 @@ export function QuotationWorkspace({
                                 {formatCurrency(item.line_total)}
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-center">
-                                <div
-                                  className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
-                                  role="group"
-                                  aria-label="Trạng thái khách duyệt"
-                                >
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() =>
-                                      handleQuickApproval(
-                                        q.id,
-                                        item,
-                                        "approved"
-                                      )
+                                {readOnly ? (
+                                  <Badge
+                                    variant={
+                                      APPROVAL_STATUS_META[item.approval_status]
+                                        .variant
                                     }
-                                    className={cn(
-                                      "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                                      item.approval_status === "approved"
-                                        ? "bg-emerald-600 text-white shadow-sm"
-                                        : "text-slate-600 hover:text-emerald-700"
-                                    )}
-                                    title="Khách đồng ý"
                                   >
-                                    Đồng ý
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() =>
-                                      handleQuickApproval(
-                                        q.id,
-                                        item,
-                                        "rejected"
-                                      )
+                                    {
+                                      APPROVAL_STATUS_META[item.approval_status]
+                                        .label
                                     }
-                                    className={cn(
-                                      "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                                      item.approval_status === "rejected"
-                                        ? "bg-red-600 text-white shadow-sm"
-                                        : "text-slate-600 hover:text-red-700"
-                                    )}
-                                    title="Khách từ chối"
+                                  </Badge>
+                                ) : (
+                                  <div
+                                    className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+                                    role="group"
+                                    aria-label="Trạng thái khách duyệt"
                                   >
-                                    Từ chối
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isPending}
-                                    onClick={() =>
-                                      handleQuickApproval(
-                                        q.id,
-                                        item,
-                                        "pending"
-                                      )
-                                    }
-                                    className={cn(
-                                      "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-                                      item.approval_status === "pending"
-                                        ? "bg-amber-500 text-white shadow-sm"
-                                        : "text-slate-600 hover:text-amber-700"
-                                    )}
-                                    title="Chờ khách duyệt"
-                                  >
-                                    Chờ
-                                  </button>
-                                </div>
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() =>
+                                        handleQuickApproval(
+                                          q.id,
+                                          item,
+                                          "approved"
+                                        )
+                                      }
+                                      className={cn(
+                                        "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                                        item.approval_status === "approved"
+                                          ? "bg-emerald-600 text-white shadow-sm"
+                                          : "text-slate-600 hover:text-emerald-700"
+                                      )}
+                                      title="Khách đồng ý"
+                                    >
+                                      Đồng ý
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() =>
+                                        handleQuickApproval(
+                                          q.id,
+                                          item,
+                                          "rejected"
+                                        )
+                                      }
+                                      className={cn(
+                                        "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                                        item.approval_status === "rejected"
+                                          ? "bg-red-600 text-white shadow-sm"
+                                          : "text-slate-600 hover:text-red-700"
+                                      )}
+                                      title="Khách từ chối"
+                                    >
+                                      Từ chối
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isPending}
+                                      onClick={() =>
+                                        handleQuickApproval(
+                                          q.id,
+                                          item,
+                                          "pending"
+                                        )
+                                      }
+                                      className={cn(
+                                        "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                                        item.approval_status === "pending"
+                                          ? "bg-amber-500 text-white shadow-sm"
+                                          : "text-slate-600 hover:text-amber-700"
+                                      )}
+                                      title="Chờ khách duyệt"
+                                    >
+                                      Chờ
+                                    </button>
+                                  </div>
+                                )}
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-right">
-                                <div className="inline-flex items-center gap-1">
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    onClick={() =>
-                                      openEditItemModal(q.id, item)
-                                    }
-                                    className="h-8 w-8"
-                                    title="Sửa số lượng / đơn giá"
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    disabled={isPending}
-                                    onClick={() =>
-                                      handleDeleteItem(q.id, item.id)
-                                    }
-                                    className="h-8 w-8 text-red-600 hover:bg-red-50"
-                                    title="Xóa dòng"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
+                                {readOnly ? (
+                                  <span className="text-[11px] text-muted-foreground">
+                                    Chỉ xem
+                                  </span>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="icon"
+                                      onClick={() =>
+                                        openEditItemModal(q.id, item)
+                                      }
+                                      className="h-8 w-8"
+                                      title="Sửa số lượng / đơn giá"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="icon"
+                                      disabled={isPending}
+                                      onClick={() =>
+                                        handleDeleteItem(q.id, item.id)
+                                      }
+                                      className="h-8 w-8 text-red-600 hover:bg-red-50"
+                                      title="Xóa dòng"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                )}
                               </TableCell>
                             </TableRow>
                           ))}

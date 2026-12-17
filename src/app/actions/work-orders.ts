@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   assignTechnicianToTask,
   completeVehicleHandover,
@@ -55,6 +56,7 @@ export async function syncWorkOrderAction(
   }>
 > {
   try {
+    await requirePermission("work_orders:manage");
     const res = await syncWorkOrderFromApprovedQuotations(repairOrderId);
     revalidateWorkOrderPaths(repairOrderId);
     return {
@@ -82,6 +84,7 @@ export async function assignTechnicianAction(
   technicianId: string | null
 ): Promise<ActionResult<WorkOrderTask>> {
   try {
+    await requirePermission("work_orders:manage");
     const updated = await assignTechnicianToTask(taskId, technicianId);
     revalidateWorkOrderPaths(repairOrderId);
     return {
@@ -112,6 +115,7 @@ export async function updateTaskStatusAction(
   workNotes?: string | null
 ): Promise<ActionResult<WorkOrderTask>> {
   try {
+    await requirePermission("tasks:update_progress");
     const updated = await updateWorkOrderTaskStatus(
       taskId,
       taskStatus,
@@ -159,6 +163,7 @@ export async function recordTaskQcAction(
   }
 
   try {
+    await requirePermission("qc:manage");
     const updated = await recordTaskQcResult(taskId, result, qcNote);
     revalidateWorkOrderPaths(repairOrderId);
     return {
@@ -195,6 +200,7 @@ export async function completeHandoverAction(
   }
 
   try {
+    await requirePermission("handover:manage");
     const updated = await completeVehicleHandover(repairOrderId, parsed.data);
     revalidateWorkOrderPaths(repairOrderId);
     return {
@@ -228,6 +234,7 @@ export async function createTechnicianAction(
   }
 
   try {
+    await requirePermission("work_orders:manage");
     const created = await createTechnician(parsed.data);
     revalidateWorkOrderPaths();
     return {
@@ -251,6 +258,7 @@ export async function toggleTechnicianAction(
   isActive: boolean
 ): Promise<ActionResult<Technician>> {
   try {
+    await requirePermission("work_orders:manage");
     const updated = await toggleTechnicianActive(id, isActive);
     revalidateWorkOrderPaths();
     return {

@@ -25,9 +25,10 @@ import {
   deleteInspectionItemAction,
   updateReceptionStatusAction,
 } from "@/app/actions/receptions";
-import { QuotationWorkspace } from "@/components/quotations/QuotationWorkspace";
 import { PaymentWorkspace } from "@/components/finance/PaymentWorkspace";
+import { QuotationWorkspace } from "@/components/quotations/QuotationWorkspace";
 import { WorkOrderWorkspace } from "@/components/work-orders/WorkOrderWorkspace";
+import { hasPermission } from "@/lib/auth/permissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,6 +75,7 @@ import {
   type RepairOrderDetail,
   type ServiceCatalogItem,
   type Technician,
+  type UserRole,
 } from "@/types/domain";
 
 interface ReceptionDetailClientProps {
@@ -81,6 +83,7 @@ interface ReceptionDetailClientProps {
   services: ServiceCatalogItem[];
   parts: PartCatalogItem[];
   technicians: Technician[];
+  userRole: UserRole;
 }
 
 const STEPPER_ITEMS = [
@@ -108,11 +111,24 @@ export function ReceptionDetailClient({
   services,
   parts,
   technicians,
+  userRole,
 }: ReceptionDetailClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [modalOpen, setModalOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const canManageReceptions = hasPermission(userRole, "receptions:manage");
+  const canManageInspections = hasPermission(userRole, "inspections:manage");
+  const canViewQuotations = hasPermission(userRole, "quotations:view");
+  const canManageQuotations = hasPermission(userRole, "quotations:manage");
+  const canViewWorkOrders = hasPermission(userRole, "work_orders:view");
+  const canManageWorkOrders = hasPermission(userRole, "work_orders:manage");
+  const canUpdateTaskProgress = hasPermission(userRole, "tasks:update_progress");
+  const canManageQc = hasPermission(userRole, "qc:manage");
+  const canHandover = hasPermission(userRole, "handover:manage");
+  const canViewPayments = hasPermission(userRole, "payments:view");
+  const canManageFinance = hasPermission(userRole, "finance:manage");
 
   const form = useForm<InspectionItemFormValues>({
     resolver: zodResolver(inspectionItemFormSchema),
@@ -214,7 +230,8 @@ export function ReceptionDetailClient({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {detail.work_order_code || detail.total_amount > 0 ? (
+          {canViewWorkOrders &&
+          (detail.work_order_code || detail.total_amount > 0) ? (
             <Button
               type="button"
               variant="outline"
@@ -227,7 +244,7 @@ export function ReceptionDetailClient({
               </a>
             </Button>
           ) : null}
-          {detail.status === "received" ? (
+          {canManageReceptions && detail.status === "received" ? (
             <Button
               type="button"
               variant="outline"
@@ -239,14 +256,16 @@ export function ReceptionDetailClient({
               Bắt đầu kiểm tra
             </Button>
           ) : null}
-          <Button
-            type="button"
-            onClick={openAddModal}
-            className="h-10 flex-1 sm:h-9 sm:flex-none"
-          >
-            <Plus className="h-4 w-4" />
-            Ghi phát hiện kiểm tra
-          </Button>
+          {canManageInspections ? (
+            <Button
+              type="button"
+              onClick={openAddModal}
+              className="h-10 flex-1 sm:h-9 sm:flex-none"
+            >
+              <Plus className="h-4 w-4" />
+              Ghi phát hiện kiểm tra
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -373,31 +392,33 @@ export function ReceptionDetailClient({
               </div>
             ) : null}
 
-            <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold text-blue-900">
-                  Tổng tiền khách đã duyệt làm
+            {canViewQuotations || canViewPayments ? (
+              <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-blue-900">
+                    Tổng tiền khách đã duyệt làm
+                  </p>
+                  <Badge
+                    variant={PAYMENT_STATUS_META[detail.payment_status].variant}
+                    className="text-[10px]"
+                  >
+                    {PAYMENT_STATUS_META[detail.payment_status].label}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-base font-bold tabular-nums text-primary">
+                  {formatCurrency(detail.total_amount)}
                 </p>
-                <Badge
-                  variant={PAYMENT_STATUS_META[detail.payment_status].variant}
-                  className="text-[10px]"
-                >
-                  {PAYMENT_STATUS_META[detail.payment_status].label}
-                </Badge>
+                <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
+                  Đã thu: <strong>{formatCurrency(detail.paid_amount)}</strong> •
+                  Còn nợ:{" "}
+                  <strong className="text-red-700">
+                    {formatCurrency(
+                      Math.max(0, detail.total_amount - detail.paid_amount)
+                    )}
+                  </strong>
+                </p>
               </div>
-              <p className="mt-1 text-base font-bold tabular-nums text-primary">
-                {formatCurrency(detail.total_amount)}
-              </p>
-              <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
-                Đã thu: <strong>{formatCurrency(detail.paid_amount)}</strong> •
-                Còn nợ:{" "}
-                <strong className="text-red-700">
-                  {formatCurrency(
-                    Math.max(0, detail.total_amount - detail.paid_amount)
-                  )}
-                </strong>
-              </p>
-            </div>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -413,15 +434,17 @@ export function ReceptionDetailClient({
                   Ghi nhận các vấn đề phát hiện và đề xuất dịch vụ/phụ tùng để chuyển tiếp sang bước Lập báo giá.
                 </CardDescription>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={openAddModal}
-                className="hidden sm:inline-flex"
-              >
-                <Plus className="h-4 w-4" />
-                Thêm phát hiện
-              </Button>
+              {canManageInspections ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={openAddModal}
+                  className="hidden sm:inline-flex"
+                >
+                  <Plus className="h-4 w-4" />
+                  Thêm phát hiện
+                </Button>
+              ) : null}
             </CardHeader>
 
             <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
@@ -434,15 +457,17 @@ export function ReceptionDetailClient({
                   <p className="mt-1 text-xs text-muted-foreground">
                     Kỹ thuật viên hoặc Cố vấn dịch vụ bấm &ldquo;Ghi phát hiện kiểm tra&rdquo; để nhập tình trạng thực tế.
                   </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={openAddModal}
-                    className="mt-3"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Thêm hạng mục đầu tiên
-                  </Button>
+                  {canManageInspections ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={openAddModal}
+                      className="mt-3"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Thêm hạng mục đầu tiên
+                    </Button>
+                  ) : null}
                 </div>
               ) : (
                 detail.inspection_items.map((item, idx) => {
@@ -463,17 +488,19 @@ export function ReceptionDetailClient({
                           <Badge variant={sev.variant}>{sev.label}</Badge>
                         </div>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          disabled={isPending}
-                          onClick={() => handleDeleteItem(item.id)}
-                          className="h-8 w-8 shrink-0 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                          title="Xóa hạng mục kiểm tra"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {canManageInspections ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={isPending}
+                            onClick={() => handleDeleteItem(item.id)}
+                            className="h-8 w-8 shrink-0 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            title="Xóa hạng mục kiểm tra"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        ) : null}
                       </div>
 
                       <div className="mt-2.5 space-y-1.5 text-xs sm:text-sm">
@@ -541,25 +568,40 @@ export function ReceptionDetailClient({
       </div>
 
       {/* Khu vực Báo giá & Khách duyệt full-width */}
-      <QuotationWorkspace
-        repairOrderId={detail.id}
-        repairOrderCode={detail.code}
-        inspectionCount={detail.inspection_items.length}
-        quotations={detail.quotations}
-        services={services}
-        parts={parts}
-      />
+      {canViewQuotations ? (
+        <QuotationWorkspace
+          repairOrderId={detail.id}
+          repairOrderCode={detail.code}
+          inspectionCount={detail.inspection_items.length}
+          quotations={detail.quotations}
+          services={services}
+          parts={parts}
+          readOnly={!canManageQuotations}
+        />
+      ) : null}
 
       {/* Khu vực Lệnh sửa chữa, Phân công KTV, QC & Bàn giao full-width */}
-      <WorkOrderWorkspace
-        detail={detail}
-        quotations={detail.quotations}
-        tasks={detail.work_order_tasks}
-        technicians={technicians}
-      />
+      {canViewWorkOrders ? (
+        <WorkOrderWorkspace
+          detail={detail}
+          quotations={detail.quotations}
+          tasks={detail.work_order_tasks}
+          technicians={technicians}
+          canManageWorkOrder={canManageWorkOrders}
+          canUpdateProgress={canUpdateTaskProgress}
+          canManageQc={canManageQc}
+          canHandover={canHandover}
+        />
+      ) : null}
 
       {/* Khu vực Thanh toán, Đặt cọc & Công nợ full-width */}
-      <PaymentWorkspace detail={detail} payments={detail.payments} />
+      {canViewPayments ? (
+        <PaymentWorkspace
+          detail={detail}
+          payments={detail.payments}
+          canManageFinance={canManageFinance}
+        />
+      ) : null}
 
       {/* Dialog Thêm phát hiện kiểm tra xe */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

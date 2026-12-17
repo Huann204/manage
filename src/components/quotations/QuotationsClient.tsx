@@ -64,11 +64,13 @@ import {
 interface QuotationsClientProps {
   initialQuotations: QuotationListItem[];
   repairOrders: RepairOrderWithRelations[];
+  canManage?: boolean;
 }
 
 export function QuotationsClient({
   initialQuotations,
   repairOrders,
+  canManage = true,
 }: QuotationsClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -193,15 +195,17 @@ export function QuotationsClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateModal}
-          disabled={openOrders.length === 0}
-          className="h-10 w-full sm:h-9 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Lập báo giá mới
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            onClick={openCreateModal}
+            disabled={openOrders.length === 0}
+            className="h-10 w-full sm:h-9 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Lập báo giá mới
+          </Button>
+        ) : null}
       </div>
 
       <Card>

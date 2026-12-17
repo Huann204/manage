@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   createManualCashflowTransaction,
   deleteManualCashflowTransaction,
@@ -51,6 +52,7 @@ export async function recordPaymentAction(
   }
 
   try {
+    await requirePermission("finance:manage");
     const created = await recordRepairOrderPayment(parsed.data);
     revalidateFinancePaths(created.repair_order_id);
     return {
@@ -73,6 +75,7 @@ export async function deletePaymentAction(
   paymentId: string
 ): Promise<ActionResult> {
   try {
+    await requirePermission("finance:manage");
     const repairOrderId = await deleteRepairOrderPayment(paymentId);
     revalidateFinancePaths(repairOrderId);
     return {
@@ -105,6 +108,7 @@ export async function createCashflowAction(
   }
 
   try {
+    await requirePermission("finance:manage");
     const created = await createManualCashflowTransaction(parsed.data);
     revalidateFinancePaths();
     return {
@@ -125,6 +129,7 @@ export async function deleteCashflowAction(
   id: string
 ): Promise<ActionResult> {
   try {
+    await requirePermission("finance:manage");
     await deleteManualCashflowTransaction(id);
     revalidateFinancePaths();
     return {

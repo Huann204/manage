@@ -63,6 +63,7 @@ import {
 interface PaymentWorkspaceProps {
   detail: RepairOrderDetail;
   payments: Payment[];
+  canManageFinance?: boolean;
 }
 
 function toLocalDateTimeInput(d: Date): string {
@@ -70,7 +71,11 @@ function toLocalDateTimeInput(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function PaymentWorkspace({ detail, payments }: PaymentWorkspaceProps) {
+export function PaymentWorkspace({
+  detail,
+  payments,
+  canManageFinance = true,
+}: PaymentWorkspaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [modalOpen, setModalOpen] = useState(false);
@@ -173,7 +178,7 @@ export function PaymentWorkspace({ detail, payments }: PaymentWorkspaceProps) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {totalAmount > 0 || payments.length > 0 ? (
+          {canManageFinance && (totalAmount > 0 || payments.length > 0) ? (
             <Button variant="outline" asChild className="h-10 sm:h-9">
               <a href={`/api/export/payment/${detail.id}`}>
                 <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
@@ -182,7 +187,7 @@ export function PaymentWorkspace({ detail, payments }: PaymentWorkspaceProps) {
             </Button>
           ) : null}
 
-          {canPay ? (
+          {canManageFinance && canPay ? (
             <Button
               type="button"
               onClick={openPaymentModal}
@@ -295,19 +300,21 @@ export function PaymentWorkspace({ detail, payments }: PaymentWorkspaceProps) {
                       </p>
                     ) : null}
 
-                    <div className="mt-2 flex justify-end border-t pt-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isPending}
-                        onClick={() => handleDeletePayment(p.id, p.code)}
-                        className="h-7 text-[11px] text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Hủy phiếu thu
-                      </Button>
-                    </div>
+                    {canManageFinance ? (
+                      <div className="mt-2 flex justify-end border-t pt-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isPending}
+                          onClick={() => handleDeletePayment(p.id, p.code)}
+                          className="h-7 text-[11px] text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Hủy phiếu thu
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -353,17 +360,23 @@ export function PaymentWorkspace({ detail, payments }: PaymentWorkspaceProps) {
                           {formatCurrency(p.amount)}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-right">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            disabled={isPending}
-                            onClick={() => handleDeletePayment(p.id, p.code)}
-                            className="h-8 w-8 text-red-600 hover:bg-red-50"
-                            title="Hủy phiếu thanh toán"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {canManageFinance ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              disabled={isPending}
+                              onClick={() => handleDeletePayment(p.id, p.code)}
+                              className="h-8 w-8 text-red-600 hover:bg-red-50"
+                              title="Hủy phiếu thanh toán"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">
+                              Chỉ xem
+                            </span>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

@@ -505,6 +505,91 @@ export const cashflowFormSchema = z.object({
   notes: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự"),
 });
 
+export const loginSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng nhập tên đăng nhập")
+    .max(50, "Tên đăng nhập tối đa 50 ký tự")
+    .transform((val) => val.toLowerCase()),
+  password: z
+    .string()
+    .min(1, "Vui lòng nhập mật khẩu")
+    .max(100, "Mật khẩu tối đa 100 ký tự"),
+});
+
+export const createUserSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, "Tên đăng nhập tối thiểu 3 ký tự")
+    .max(40, "Tên đăng nhập tối đa 40 ký tự")
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      "Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới"
+    )
+    .transform((val) => val.toLowerCase()),
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Họ tên phải có ít nhất 2 ký tự")
+    .max(100, "Họ tên tối đa 100 ký tự"),
+  role: z.enum(["admin", "advisor", "technician", "cashier"]),
+  password: z
+    .string()
+    .min(6, "Mật khẩu phải có ít nhất 6 ký tự")
+    .max(100, "Mật khẩu tối đa 100 ký tự"),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Số điện thoại tối đa 20 ký tự")
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val ? val : null)),
+});
+
+export const resetPasswordSchema = z.object({
+  new_password: z
+    .string()
+    .min(6, "Mật khẩu mới phải có ít nhất 6 ký tự")
+    .max(100, "Mật khẩu tối đa 100 ký tự"),
+});
+
+export const loginFormSchema = z.object({
+  username: z.string().trim().min(2, "Vui lòng nhập tên đăng nhập"),
+  password: z.string().min(1, "Vui lòng nhập mật khẩu"),
+});
+
+export const createUserFormSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, "Tên đăng nhập tối thiểu 3 ký tự")
+    .max(40, "Tên đăng nhập tối đa 40 ký tự")
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      "Tên đăng nhập chỉ gồm chữ không dấu, số, ., -, _"
+    ),
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Họ tên phải có ít nhất 2 ký tự")
+    .max(100, "Họ tên tối đa 100 ký tự"),
+  role: z.enum(["admin", "advisor", "technician", "cashier"]),
+  password: z
+    .string()
+    .min(6, "Mật khẩu tối thiểu 6 ký tự")
+    .max(100, "Mật khẩu tối đa 100 ký tự"),
+  phone: z.string().trim().max(20, "Số điện thoại tối đa 20 ký tự"),
+});
+
+export const resetPasswordFormSchema = z.object({
+  new_password: z
+    .string()
+    .min(6, "Mật khẩu mới tối thiểu 6 ký tự")
+    .max(100, "Mật khẩu tối đa 100 ký tự"),
+});
+
 export type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
 export type ReceptionFormValues = z.infer<typeof receptionFormSchema>;
 export type InspectionItemFormValues = z.infer<typeof inspectionItemFormSchema>;
@@ -514,3 +599,6 @@ export type TechnicianFormValues = z.infer<typeof technicianFormSchema>;
 export type HandoverFormValues = z.infer<typeof handoverFormSchema>;
 export type PaymentFormValues = z.infer<typeof paymentFormSchema>;
 export type CashflowFormValues = z.infer<typeof cashflowFormSchema>;
+export type LoginFormValues = z.infer<typeof loginFormSchema>;
+export type CreateUserFormValues = z.infer<typeof createUserFormSchema>;
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordFormSchema>;

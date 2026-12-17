@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   createPart,
   createService,
@@ -44,6 +45,7 @@ export async function createServiceAction(
   }
 
   try {
+    await requirePermission("catalog:manage");
     const created = await createService(parsed.data);
     revalidatePath("/");
     revalidatePath("/catalog/services");
@@ -75,6 +77,7 @@ export async function updateServiceAction(
   }
 
   try {
+    await requirePermission("catalog:manage");
     const updated = await updateService(id, parsed.data);
     revalidatePath("/");
     revalidatePath("/catalog/services");
@@ -97,6 +100,7 @@ export async function toggleServiceActiveAction(
   nextActive: boolean
 ): Promise<ActionResult<ServiceCatalogItem>> {
   try {
+    await requirePermission("catalog:manage");
     const updated = await toggleServiceActive(id, nextActive);
     revalidatePath("/");
     revalidatePath("/catalog/services");
@@ -131,6 +135,7 @@ export async function createPartAction(
   }
 
   try {
+    await requirePermission("catalog:manage");
     const created = await createPart(parsed.data);
     revalidatePath("/");
     revalidatePath("/catalog/parts");
@@ -162,6 +167,7 @@ export async function updatePartAction(
   }
 
   try {
+    await requirePermission("catalog:manage");
     const updated = await updatePart(id, parsed.data);
     revalidatePath("/");
     revalidatePath("/catalog/parts");
@@ -184,6 +190,7 @@ export async function togglePartActiveAction(
   nextActive: boolean
 ): Promise<ActionResult<PartCatalogItem>> {
   try {
+    await requirePermission("catalog:manage");
     const updated = await togglePartActive(id, nextActive);
     revalidatePath("/");
     revalidatePath("/catalog/parts");

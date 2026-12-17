@@ -47,11 +47,13 @@ import {
 interface ReceptionsClientProps {
   initialOrders: RepairOrderWithRelations[];
   vehicles: VehicleWithCustomer[];
+  canManage?: boolean;
 }
 
 export function ReceptionsClient({
   initialOrders,
   vehicles,
+  canManage = true,
 }: ReceptionsClientProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<RepairOrderStatus | "ALL">(
@@ -89,14 +91,16 @@ export function ReceptionsClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="h-10 w-full sm:h-9 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Tiếp nhận xe mới
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="h-10 w-full sm:h-9 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Tiếp nhận xe mới
+          </Button>
+        ) : null}
       </div>
 
       <Card>

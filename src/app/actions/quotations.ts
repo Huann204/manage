@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   addQuotationItem,
   createQuotation,
@@ -55,6 +56,7 @@ export async function createQuotationAction(
   }
 
   try {
+    await requirePermission("quotations:manage");
     const created = await createQuotation(parsed.data);
     revalidateQuotationPaths(created.repair_order_id);
     return {
@@ -87,6 +89,7 @@ export async function addQuotationItemAction(
   }
 
   try {
+    await requirePermission("quotations:manage");
     const created = await addQuotationItem(quotationId, parsed.data);
     revalidateQuotationPaths(repairOrderId);
     return {
@@ -120,6 +123,7 @@ export async function updateQuotationItemAction(
   }
 
   try {
+    await requirePermission("quotations:manage");
     const updated = await updateQuotationItem(quotationId, itemId, parsed.data);
     revalidateQuotationPaths(repairOrderId);
     return {
@@ -142,6 +146,7 @@ export async function deleteQuotationItemAction(
   repairOrderId: string
 ): Promise<ActionResult<null>> {
   try {
+    await requirePermission("quotations:manage");
     await deleteQuotationItem(quotationId, itemId);
     revalidateQuotationPaths(repairOrderId);
     return {
@@ -173,6 +178,7 @@ export async function updateQuotationItemApprovalAction(
   }
 
   try {
+    await requirePermission("quotations:manage");
     const updated = await updateQuotationItemApproval(
       quotationId,
       itemId,
@@ -208,6 +214,7 @@ export async function updateQuotationStatusAction(
   status: QuotationStatus
 ): Promise<ActionResult<Quotation>> {
   try {
+    await requirePermission("quotations:manage");
     const updated = await updateQuotationStatus(quotationId, status);
     revalidateQuotationPaths(repairOrderId);
     return {

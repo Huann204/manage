@@ -61,6 +61,7 @@ import {
 
 interface ServicesCatalogClientProps {
   initialServices: ServiceCatalogItem[];
+  canManage?: boolean;
 }
 
 const EMPTY_VALUES: ServiceFormValues = {
@@ -74,6 +75,7 @@ const EMPTY_VALUES: ServiceFormValues = {
 
 export function ServicesCatalogClient({
   initialServices,
+  canManage = true,
 }: ServicesCatalogClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -184,14 +186,16 @@ export function ServicesCatalogClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreate}
-          className="h-10 w-full sm:h-9 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Thêm dịch vụ
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            onClick={openCreate}
+            className="h-10 w-full sm:h-9 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Thêm dịch vụ
+          </Button>
+        ) : null}
       </div>
 
       <Card>
@@ -304,31 +308,33 @@ export function ServicesCatalogClient({
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-t pt-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => openEdit(item)}
-                      className="h-9"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Sửa
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={isPending}
-                      onClick={() => handleToggleActive(item)}
-                      className={cn(
-                        "h-9",
-                        item.is_active
-                          ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      )}
-                    >
-                      {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
-                    </Button>
-                  </div>
+                  {canManage ? (
+                    <div className="grid grid-cols-2 gap-2 border-t pt-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => openEdit(item)}
+                        className="h-9"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Sửa
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isPending}
+                        onClick={() => handleToggleActive(item)}
+                        className={cn(
+                          "h-9",
+                          item.is_active
+                            ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        )}
+                      >
+                        {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
+                      </Button>
+                    </div>
+                  ) : null}
                 </CardContent>
               </Card>
             ))}
@@ -384,31 +390,37 @@ export function ServicesCatalogClient({
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEdit(item)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Sửa
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => handleToggleActive(item)}
-                          className={cn(
-                            item.is_active
-                              ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                          )}
-                        >
-                          {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
-                        </Button>
-                      </div>
+                      {canManage ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEdit(item)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Sửa
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() => handleToggleActive(item)}
+                            className={cn(
+                              item.is_active
+                                ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            )}
+                          >
+                            {item.is_active ? "Ngừng dùng" : "Kích hoạt"}
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Chỉ xem
+                        </span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

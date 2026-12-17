@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getCurrentUser } from "@/lib/auth/session";
 import { buildPaymentReceiptWorkbook } from "@/lib/excel/payment-export";
 import { getPaymentReceiptForExport } from "@/lib/repositories/finance-repo";
 
@@ -9,6 +11,20 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Chưa đăng nhập hoặc phiên làm việc đã hết hạn." },
+      { status: 401 }
+    );
+  }
+  if (!hasPermission(user.role, "finance:manage")) {
+    return NextResponse.json(
+      { error: "Bạn không có quyền xuất phiếu thanh toán." },
+      { status: 403 }
+    );
+  }
+
   const { id } = await context.params;
   const bundle = await getPaymentReceiptForExport(id);
 

@@ -1,46 +1,38 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarClock,
   Car,
+  ChevronDown,
   ClipboardCheck,
   ClipboardList,
-  Cloud,
   Cog,
-  Database,
   FileSpreadsheet,
-  Info,
   LayoutDashboard,
+  LogOut,
   Menu,
-  RotateCcw,
+  ShieldCheck,
   Users,
   Wallet,
   Wrench,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { resetDemoDataAction } from "@/app/actions/system";
+import { logoutAction } from "@/app/actions/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { canAccessRoute } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
-import type { DataMode } from "@/types/domain";
+import { USER_ROLE_META, type AppUser } from "@/types/domain";
 
 interface TopbarProps {
-  mode: DataMode;
+  user: AppUser;
 }
 
-const DRAWER_ACTIVE_LINKS = [
+const DRAWER_LINKS = [
   { label: "Bảng điều khiển", href: "/", icon: LayoutDashboard },
   { label: "Đặt lịch hẹn", href: "/appointments", icon: CalendarClock },
   { label: "Tiếp nhận & Kiểm tra", href: "/receptions", icon: ClipboardCheck },
@@ -51,24 +43,61 @@ const DRAWER_ACTIVE_LINKS = [
   { label: "Phương tiện (Xe)", href: "/vehicles", icon: Car },
   { label: "Dịch vụ & Tiền công", href: "/catalog/services", icon: Wrench },
   { label: "Danh mục Phụ tùng", href: "/catalog/parts", icon: Cog },
+  { label: "Tài khoản & Phân quyền", href: "/users", icon: ShieldCheck },
 ];
 
-export function Topbar({ mode }: TopbarProps) {
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  const first = parts[0][0] ?? "";
+  const last = parts[parts.length - 1][0] ?? "";
+  return `${first}${last}`.toUpperCase();
+}
+
+export function Topbar({ user }: TopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [showEnvGuide, setShowEnvGuide] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
-  const handleResetDemo = () => {
-    startTransition(async () => {
-      const res = await resetDemoDataAction();
-      if (res.ok) {
-        toast.success(res.message ?? "Đã khôi phục dữ liệu mẫu.");
-        router.refresh();
-      } else {
-        toast.error(res.error);
+  const roleMeta = USER_ROLE_META[user.role];
+  const initials = getInitials(user.full_name);
+  const visibleDrawerLinks = DRAWER_LINKS.filter((item) =>
+    canAccessRoute(user.role, item.href)
+  );
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        userMenuRef.current &&
+        !userMenuRef.current.contains(e.target as Node)
+      ) {
+        setUserMenuOpen(false);
       }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
+
+  const handleLogout = () => {
+    startTransition(async () => {
+      await logoutAction();
+      setUserMenuOpen(false);
+      setMobileDrawerOpen(false);
+      toast.success("Đã đăng xuất khỏi hệ thống.");
+      router.push("/login");
+      router.refresh();
     });
   };
 
@@ -100,58 +129,99 @@ export function Topbar({ mode }: TopbarProps) {
                 Hệ thống Quản lý Xưởng Sửa chữa &amp; Bảo dưỡng Ô tô
               </h1>
               <p className="hidden truncate text-xs text-muted-foreground sm:block">
-                Quản lý tập trung hồ sơ khách, xe và đơn giá dịch vụ – phụ tùng
+                Quản lý tập trung hồ sơ khách, xe, quy trình xưởng &amp; tài chính
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-            {mode === "supabase" ? (
-              <Badge variant="success" className="px-2 py-0.5 sm:px-2.5">
-                <Cloud className="h-3.5 w-3.5" />
-                <span className="sm:hidden">Cloud</span>
-                <span className="hidden sm:inline">Supabase Cloud</span>
-              </Badge>
-            ) : (
-              <>
-                <Badge variant="warning" className="px-2 py-0.5 sm:px-2.5">
-                  <Database className="h-3.5 w-3.5" />
-                  <span className="sm:hidden">Demo</span>
-                  <span className="hidden sm:inline">Chế độ Demo cục bộ</span>
-                </Badge>
+          <div className="flex shrink-0 items-center">
+            {/* User Account Menu (Avatar + Dropdown) */}
+            <div ref={userMenuRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                className="flex items-center gap-2.5 rounded-full px-1.5 py-1 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:rounded-xl sm:px-2"
+              >
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold tracking-tight text-white shadow-sm">
+                  {initials}
+                </div>
+                <div className="hidden text-left sm:block">
+                  <p className="text-xs font-semibold leading-tight text-slate-900">
+                    {user.full_name}
+                  </p>
+                  <p className="text-[11px] leading-tight text-slate-500">
+                    {roleMeta.label}
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    "hidden h-3.5 w-3.5 text-slate-400 transition-transform duration-150 sm:block",
+                    userMenuOpen && "rotate-180 text-slate-700"
+                  )}
+                />
+              </button>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleResetDemo}
-                  disabled={isPending}
-                  title="Đưa dữ liệu trong .local-db/store.json về trạng thái mẫu ban đầu"
-                  className="px-2 sm:px-3"
+              {userMenuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
                 >
-                  <RotateCcw
-                    className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
-                  />
-                  <span className="hidden md:inline">Khôi phục mẫu</span>
-                </Button>
+                  <div className="flex items-center gap-2.5 px-2.5 py-2">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                      {initials}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-slate-900">
+                        {user.full_name}
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] text-slate-500">
+                          @{user.username}
+                        </span>
+                        <Badge
+                          variant={roleMeta.variant}
+                          className="px-1.5 py-0 text-[10px]"
+                        >
+                          {roleMeta.shortLabel}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowEnvGuide(true)}
-                  className="bg-blue-50 px-2 text-blue-700 hover:bg-blue-100 sm:px-3"
-                >
-                  <Info className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Kết nối Supabase</span>
-                </Button>
-              </>
-            )}
+                  <div className="my-1 border-t border-slate-100" />
+
+                  {user.role === "admin" ? (
+                    <Link
+                      href="/users"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      <ShieldCheck className="h-4 w-4 text-slate-500" />
+                      <span>Quản lý Tài khoản &amp; Phân quyền</span>
+                    </Link>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isPending}
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>{isPending ? "Đang đăng xuất..." : "Đăng xuất"}</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Ngăn kéo điều hướng đầy đủ cho điện thoại / tablet */}
+      {/* Ngăn kéo điều hướng cho điện thoại / tablet */}
       {mobileDrawerOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
@@ -169,7 +239,7 @@ export function Topbar({ mode }: TopbarProps) {
                     AutoCare DMS
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Quản lý xưởng ô tô
+                    {user.full_name} • {roleMeta.shortLabel}
                   </p>
                 </div>
               </div>
@@ -184,13 +254,13 @@ export function Topbar({ mode }: TopbarProps) {
               </Button>
             </div>
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-3">
+            <div className="flex-1 space-y-4 overflow-y-auto p-3">
               <div>
                 <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Chức năng hiện có
+                  Chức năng theo quyền ({roleMeta.shortLabel})
                 </p>
                 <ul className="space-y-1">
-                  {DRAWER_ACTIVE_LINKS.map((item) => {
+                  {visibleDrawerLinks.map((item) => {
                     const Icon = item.icon;
                     const active =
                       item.href === "/"
@@ -223,67 +293,22 @@ export function Topbar({ mode }: TopbarProps) {
                 </ul>
               </div>
             </div>
+
+            <div className="border-t p-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isPending}
+                onClick={handleLogout}
+                className="w-full justify-center text-red-600 hover:bg-red-50 hover:text-red-700"
+              >
+                <LogOut className="h-4 w-4" />
+                Đăng xuất / Đổi tài khoản
+              </Button>
+            </div>
           </aside>
         </div>
       ) : null}
-
-      <Dialog open={showEnvGuide} onOpenChange={setShowEnvGuide}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Hướng dẫn kết nối Supabase Cloud</DialogTitle>
-            <DialogDescription>
-              Hiện tại ứng dụng đang chạy bằng dữ liệu mẫu lưu tại{" "}
-              <code className="rounded bg-slate-100 px-1 py-0.5">
-                .local-db/store.json
-              </code>
-              .
-            </DialogDescription>
-          </DialogHeader>
-
-          <ol className="list-decimal space-y-2.5 pl-4 text-sm text-slate-700">
-            <li>
-              Mở SQL Editor trong Supabase Project và chạy lần lượt 2 file:{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                supabase/migrations/001_foundation_schema.sql
-              </code>{" "}
-              và{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                supabase/seed.sql
-              </code>
-              .
-            </li>
-            <li>
-              Tạo file{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                .env.local
-              </code>{" "}
-              ở thư mục gốc dự án dựa theo{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                .env.example
-              </code>
-              , điền{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                NEXT_PUBLIC_SUPABASE_URL
-              </code>{" "}
-              và{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-                NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-              </code>
-              .
-            </li>
-            <li>
-              Khởi động lại server Next.js, hệ thống sẽ tự động chuyển sang{" "}
-              <strong>Supabase Cloud</strong>.
-            </li>
-          </ol>
-
-          <DialogFooter>
-            <Button type="button" onClick={() => setShowEnvGuide(false)}>
-              Đã hiểu
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

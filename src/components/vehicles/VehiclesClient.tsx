@@ -58,12 +58,14 @@ interface VehiclesClientProps {
   initialVehicles: VehicleWithCustomer[];
   customers: CustomerOption[];
   repairOrders: RepairOrderWithRelations[];
+  canManage?: boolean;
 }
 
 export function VehiclesClient({
   initialVehicles,
   customers,
   repairOrders,
+  canManage = true,
 }: VehiclesClientProps) {
   const [search, setSearch] = useState("");
   const [brandFilter, setBrandFilter] = useState("ALL");
@@ -114,14 +116,16 @@ export function VehiclesClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreate}
-          className="h-10 w-full sm:h-9 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Thêm phương tiện
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            onClick={openCreate}
+            className="h-10 w-full sm:h-9 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Thêm phương tiện
+          </Button>
+        ) : null}
       </div>
 
       <Card>
@@ -234,15 +238,17 @@ export function VehiclesClient({
                       <Eye className="h-3.5 w-3.5" />
                       Hồ sơ xe
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => openEdit(vehicle)}
-                      className="h-9"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Sửa
-                    </Button>
+                    {canManage ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => openEdit(vehicle)}
+                        className="h-9"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Sửa
+                      </Button>
+                    ) : null}
                   </div>
                 </CardContent>
               </Card>
@@ -309,15 +315,17 @@ export function VehiclesClient({
                           <Eye className="h-3.5 w-3.5" />
                           Hồ sơ xe
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEdit(vehicle)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Sửa
-                        </Button>
+                        {canManage ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEdit(vehicle)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Sửa
+                          </Button>
+                        ) : null}
                       </div>
                     </TableCell>
                   </TableRow>

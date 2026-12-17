@@ -71,11 +71,13 @@ import {
 interface WorkOrdersClientProps {
   initialWorkOrders: WorkOrderSummaryItem[];
   technicians: Technician[];
+  canManage?: boolean;
 }
 
 export function WorkOrdersClient({
   initialWorkOrders,
   technicians,
+  canManage = true,
 }: WorkOrdersClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -220,18 +222,21 @@ export function WorkOrdersClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setTechServerError(null);
-            setTechDialogOpen(true);
-          }}
-          className="h-10 w-full shrink-0 sm:h-9 sm:w-auto"
-        >
-          <Users className="h-4 w-4 text-primary" />
-          Quản lý Kỹ thuật viên ({technicians.filter((t) => t.is_active).length})
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setTechServerError(null);
+              setTechDialogOpen(true);
+            }}
+            className="h-10 w-full shrink-0 sm:h-9 sm:w-auto"
+          >
+            <Users className="h-4 w-4 text-primary" />
+            Quản lý Kỹ thuật viên (
+            {technicians.filter((t) => t.is_active).length})
+          </Button>
+        ) : null}
       </div>
 
       {/* 4 thẻ KPI */}
@@ -446,7 +451,7 @@ export function WorkOrdersClient({
                       </div>
 
                       <div className="mt-3 flex gap-2">
-                        {item.unsynced_approved_count > 0 ? (
+                        {canManage && item.unsynced_approved_count > 0 ? (
                           <Button
                             type="button"
                             size="sm"
@@ -602,7 +607,7 @@ export function WorkOrdersClient({
 
                           <TableCell className="whitespace-nowrap text-right">
                             <div className="inline-flex items-center gap-1.5">
-                              {item.unsynced_approved_count > 0 ? (
+                              {canManage && item.unsynced_approved_count > 0 ? (
                                 <Button
                                   type="button"
                                   size="sm"

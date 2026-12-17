@@ -4,7 +4,6 @@ import { listCustomers } from "@/lib/repositories/customers-repo";
 import { getFinanceOverview } from "@/lib/repositories/finance-repo";
 import { listRepairOrders } from "@/lib/repositories/receptions-repo";
 import { listVehicles } from "@/lib/repositories/vehicles-repo";
-import { getDataMode } from "@/lib/supabase/config";
 import type { FoundationStats } from "@/types/domain";
 
 export async function getFoundationStats(): Promise<FoundationStats> {
@@ -35,7 +34,6 @@ export async function getFoundationStats(): Promise<FoundationStats> {
   ).length;
 
   return {
-    mode: getDataMode(),
     totalCustomers: customers.length,
     totalVehicles: vehicles.length,
     activeServices: services.filter((s) => s.is_active).length,

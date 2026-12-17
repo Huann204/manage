@@ -53,6 +53,7 @@ import type { CustomerListItem } from "@/types/domain";
 
 interface CustomersClientProps {
   initialCustomers: CustomerListItem[];
+  canManage?: boolean;
 }
 
 const EMPTY_VALUES: CustomerFormValues = {
@@ -63,7 +64,10 @@ const EMPTY_VALUES: CustomerFormValues = {
   notes: "",
 };
 
-export function CustomersClient({ initialCustomers }: CustomersClientProps) {
+export function CustomersClient({
+  initialCustomers,
+  canManage = true,
+}: CustomersClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
@@ -162,14 +166,16 @@ export function CustomersClient({ initialCustomers }: CustomersClientProps) {
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateModal}
-          className="h-10 w-full sm:h-9 sm:w-auto"
-        >
-          <UserPlus className="h-4 w-4" />
-          Thêm khách hàng
-        </Button>
+        {canManage ? (
+          <Button
+            type="button"
+            onClick={openCreateModal}
+            className="h-10 w-full sm:h-9 sm:w-auto"
+          >
+            <UserPlus className="h-4 w-4" />
+            Thêm khách hàng
+          </Button>
+        ) : null}
       </div>
 
       <Card>
@@ -278,15 +284,17 @@ export function CustomersClient({ initialCustomers }: CustomersClientProps) {
                         Chi tiết
                       </Link>
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => openEditModal(customer)}
-                      className="h-9"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Sửa
-                    </Button>
+                    {canManage ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => openEditModal(customer)}
+                        className="h-9"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Sửa
+                      </Button>
+                    ) : null}
                   </div>
                 </CardContent>
               </Card>
@@ -369,15 +377,17 @@ export function CustomersClient({ initialCustomers }: CustomersClientProps) {
                             Chi tiết
                           </Link>
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEditModal(customer)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Sửa
-                        </Button>
+                        {canManage ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditModal(customer)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Sửa
+                          </Button>
+                        ) : null}
                       </div>
                     </TableCell>
                   </TableRow>

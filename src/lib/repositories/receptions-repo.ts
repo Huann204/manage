@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
 import { listPaymentsByRepairOrder } from "@/lib/repositories/finance-repo";
 import { listQuotationsByRepairOrder } from "@/lib/repositories/quotations-repo";
 import { listWorkOrderTasksByRepairOrder } from "@/lib/repositories/work-orders-repo";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
 import type {
@@ -145,18 +142,6 @@ function joinRepairOrders(
 export async function listRepairOrders(
   filters?: RepairOrderFilterParams
 ): Promise<RepairOrderWithRelations[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return joinRepairOrders(
-      store.repairOrders,
-      store.customers,
-      store.vehicles,
-      store.appointments,
-      store.inspectionItems,
-      filters
-    );
-  }
-
   const supabase = await createSupabaseServerClient();
   const [
     { data: orders, error: rErr },
@@ -208,72 +193,6 @@ export async function listRepairOrdersByVehicle(
 export async function getRepairOrderDetail(
   id: string
 ): Promise<RepairOrderDetail | null> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const ro = store.repairOrders.find((r) => r.id === id);
-    if (!ro) return null;
-
-    const list = joinRepairOrders(
-      [ro],
-      store.customers,
-      store.vehicles,
-      store.appointments,
-      store.inspectionItems
-    );
-    const base = list[0];
-    if (!base) return null;
-
-    const svcMap = new Map(store.services.map((s) => [s.id, s]));
-    const partMap = new Map(store.parts.map((p) => [p.id, p]));
-
-    const items: InspectionItemWithCatalog[] = store.inspectionItems
-      .filter((item) => item.repair_order_id === id)
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((item) => {
-        const svc = item.suggested_service_id
-          ? svcMap.get(item.suggested_service_id)
-          : undefined;
-        const part = item.suggested_part_id
-          ? partMap.get(item.suggested_part_id)
-          : undefined;
-
-        return {
-          ...item,
-          suggested_service: svc
-            ? {
-                id: svc.id,
-                service_code: svc.service_code,
-                name: svc.name,
-                standard_price: svc.standard_price,
-              }
-            : null,
-          suggested_part: part
-            ? {
-                id: part.id,
-                part_code: part.part_code,
-                name: part.name,
-                unit: part.unit,
-                reference_price: part.reference_price,
-              }
-            : null,
-        };
-      });
-
-    const [quotations, workOrderTasks, payments] = await Promise.all([
-      listQuotationsByRepairOrder(id),
-      listWorkOrderTasksByRepairOrder(id),
-      listPaymentsByRepairOrder(id),
-    ]);
-
-    return {
-      ...base,
-      inspection_items: items,
-      quotations,
-      work_order_tasks: workOrderTasks,
-      payments,
-    };
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: ro, error: rErr } = await supabase
     .from("repair_orders")
@@ -382,75 +301,6 @@ export async function getRepairOrderDetail(
 export async function createRepairOrder(
   input: ReceptionInput
 ): Promise<RepairOrder> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const vIdx = store.vehicles.findIndex((v) => v.id === input.vehicle_id);
-    if (vIdx === -1) {
-      throw new Error("Không tìm thấy phương tiện đã chọn.");
-    }
-    const vehicle = store.vehicles[vIdx];
-
-    if (input.appointment_id) {
-      const aIdx = store.appointments.findIndex(
-        (a) => a.id === input.appointment_id
-      );
-      if (aIdx === -1) throw new Error("Không tìm thấy lịch hẹn liên kết.");
-      if (store.appointments[aIdx].status === "checked_in") {
-        throw new Error("Lịch hẹn này đã được mở phiếu tiếp nhận trước đó.");
-      }
-      if (store.appointments[aIdx].status === "cancelled") {
-        throw new Error("Không thể tiếp nhận từ lịch hẹn đã hủy.");
-      }
-      store.appointments[aIdx] = {
-        ...store.appointments[aIdx],
-        status: "checked_in",
-        updated_at: new Date().toISOString(),
-      };
-    }
-
-    const now = new Date().toISOString();
-    const created: RepairOrder = {
-      id: randomUUID(),
-      code: generateNextRepairOrderCode(store.repairOrders),
-      appointment_id: input.appointment_id ?? null,
-      customer_id: vehicle.customer_id,
-      vehicle_id: vehicle.id,
-      received_at: now,
-      odometer_km: input.odometer_km,
-      fuel_level: input.fuel_level,
-      customer_request: input.customer_request,
-      initial_condition: input.initial_condition,
-      status: "received",
-      payment_status: "unpaid",
-      total_amount: 0,
-      paid_amount: 0,
-      delivered_at: null,
-      work_order_code: null,
-      work_order_created_at: null,
-      handover_receiver_name: null,
-      handover_odometer_km: null,
-      handover_notes: null,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    if (
-      vehicle.last_odometer_km === null ||
-      input.odometer_km > vehicle.last_odometer_km
-    ) {
-      store.vehicles[vIdx] = {
-        ...vehicle,
-        last_odometer_km: input.odometer_km,
-        updated_at: now,
-      };
-    }
-
-    store.repairOrders.unshift(created);
-    await writeLocalStore(store);
-    return created;
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: vehicle, error: vErr }, { data: existingOrders, error: oErr }] =
     await Promise.all([
@@ -529,20 +379,6 @@ export async function updateRepairOrderStatus(
   id: string,
   nextStatus: Extract<RepairOrderStatus, "received" | "inspecting" | "cancelled">
 ): Promise<RepairOrder> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.repairOrders.findIndex((r) => r.id === id);
-    if (idx === -1) throw new Error("Không tìm thấy hồ sơ lượt xe.");
-
-    store.repairOrders[idx] = {
-      ...store.repairOrders[idx],
-      status: nextStatus,
-      updated_at: new Date().toISOString(),
-    };
-    await writeLocalStore(store);
-    return store.repairOrders[idx];
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("repair_orders")
@@ -559,41 +395,6 @@ export async function addInspectionItem(
   repairOrderId: string,
   input: InspectionItemInput
 ): Promise<InspectionItem> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex((r) => r.id === repairOrderId);
-    if (roIdx === -1) {
-      throw new Error("Không tìm thấy hồ sơ lượt xe để ghi kết quả kiểm tra.");
-    }
-
-    const now = new Date().toISOString();
-    const created: InspectionItem = {
-      id: randomUUID(),
-      repair_order_id: repairOrderId,
-      system_area: input.system_area,
-      finding: input.finding,
-      severity: input.severity,
-      recommended_action: input.recommended_action,
-      suggested_service_id: input.suggested_service_id ?? null,
-      suggested_part_id: input.suggested_part_id ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.inspectionItems.push(created);
-
-    if (store.repairOrders[roIdx].status === "received") {
-      store.repairOrders[roIdx] = {
-        ...store.repairOrders[roIdx],
-        status: "inspecting",
-        updated_at: now,
-      };
-    }
-
-    await writeLocalStore(store);
-    return created;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: ro, error: roErr } = await supabase
     .from("repair_orders")
@@ -635,15 +436,6 @@ export async function deleteInspectionItem(
   repairOrderId: string,
   itemId: string
 ): Promise<void> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    store.inspectionItems = store.inspectionItems.filter(
-      (i) => !(i.id === itemId && i.repair_order_id === repairOrderId)
-    );
-    await writeLocalStore(store);
-    return;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("inspection_items")

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   createAppointment,
   updateAppointment,
@@ -38,6 +39,7 @@ export async function createAppointmentAction(
   }
 
   try {
+    await requirePermission("appointments:manage");
     const created = await createAppointment(parsed.data);
     revalidatePath("/");
     revalidatePath("/appointments");
@@ -69,6 +71,7 @@ export async function updateAppointmentAction(
   }
 
   try {
+    await requirePermission("appointments:manage");
     const updated = await updateAppointment(id, parsed.data);
     revalidatePath("/");
     revalidatePath("/appointments");
@@ -93,6 +96,7 @@ export async function updateAppointmentStatusAction(
   nextStatus: AppointmentStatus
 ): Promise<ActionResult<Appointment>> {
   try {
+    await requirePermission("appointments:manage");
     const updated = await updateAppointmentStatus(id, nextStatus);
     revalidatePath("/");
     revalidatePath("/appointments");

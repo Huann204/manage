@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
 import type { CashflowInput, PaymentInput } from "@/lib/validations/workshop";
@@ -89,14 +86,6 @@ function normalizeCashflow(raw: CashflowTransaction): CashflowTransaction {
 export async function listPaymentsByRepairOrder(
   repairOrderId: string
 ): Promise<Payment[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return store.payments
-      .filter((p) => p.repair_order_id === repairOrderId)
-      .sort((a, b) => b.payment_date.localeCompare(a.payment_date))
-      .map(normalizePayment);
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("payments")
@@ -111,28 +100,6 @@ export async function listPaymentsByRepairOrder(
 export async function recalculateRepairOrderPaymentTotals(
   repairOrderId: string
 ): Promise<{ paid_amount: number; payment_status: PaymentStatus }> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex((r) => r.id === repairOrderId);
-    if (roIdx === -1) throw new Error("Không tìm thấy hồ sơ lượt xe.");
-
-    const paidAmount = store.payments
-      .filter((p) => p.repair_order_id === repairOrderId)
-      .reduce((sum, p) => sum + Number(p.amount), 0);
-
-    const totalAmount = Number(store.repairOrders[roIdx].total_amount);
-    const paymentStatus = resolvePaymentStatus(totalAmount, paidAmount);
-
-    store.repairOrders[roIdx] = {
-      ...store.repairOrders[roIdx],
-      paid_amount: paidAmount,
-      payment_status: paymentStatus,
-      updated_at: new Date().toISOString(),
-    };
-    await writeLocalStore(store);
-    return { paid_amount: paidAmount, payment_status: paymentStatus };
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: ro, error: rErr }, { data: payments, error: pErr }] =
     await Promise.all([
@@ -173,89 +140,6 @@ export async function recordRepairOrderPayment(
   input: PaymentInput
 ): Promise<Payment> {
   const now = new Date().toISOString();
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex(
-      (r) => r.id === input.repair_order_id
-    );
-    if (roIdx === -1) throw new Error("Không tìm thấy hồ sơ sửa chữa.");
-
-    const ro = store.repairOrders[roIdx];
-    if (ro.status === "cancelled") {
-      throw new Error("Không thể thu tiền cho hồ sơ đã hủy.");
-    }
-
-    const totalAmount = Number(ro.total_amount);
-    if (totalAmount <= 0) {
-      throw new Error(
-        "Hồ sơ chưa có hạng mục báo giá nào được khách hàng đồng ý (tổng tiền bằng 0)."
-      );
-    }
-
-    const currentPaid = store.payments
-      .filter((p) => p.repair_order_id === ro.id)
-      .reduce((sum, p) => sum + Number(p.amount), 0);
-    const remaining = Math.max(0, totalAmount - currentPaid);
-
-    if (remaining <= 0) {
-      throw new Error("Hồ sơ này đã thanh toán đủ công nợ.");
-    }
-    if (input.amount > remaining) {
-      throw new Error(
-        `Số tiền thu (${new Intl.NumberFormat("vi-VN").format(input.amount)} đ) vượt quá số tiền còn phải thu (${new Intl.NumberFormat("vi-VN").format(remaining)} đ).`
-      );
-    }
-
-    const customer = store.customers.find((c) => c.id === ro.customer_id);
-    const vehicle = store.vehicles.find((v) => v.id === ro.vehicle_id);
-
-    const paymentCode = generateNextCode(
-      "TT",
-      store.payments.map((p) => p.code)
-    );
-    const cashflowCode = generateNextCode(
-      "PT",
-      store.cashflowTransactions.map((t) => t.code)
-    );
-
-    const payment: Payment = {
-      id: randomUUID(),
-      code: paymentCode,
-      repair_order_id: ro.id,
-      customer_id: ro.customer_id,
-      payment_date: input.payment_date || now,
-      amount: input.amount,
-      payment_method: input.payment_method,
-      payment_kind: input.payment_kind,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    const cashflow: CashflowTransaction = {
-      id: randomUUID(),
-      code: cashflowCode,
-      tx_type: "income",
-      category: "Thu thanh toán sửa chữa",
-      transaction_date: payment.payment_date,
-      amount: input.amount,
-      payment_method: input.payment_method,
-      description: `${PAYMENT_KIND_META[input.payment_kind]} hồ sơ ${ro.code}${vehicle ? ` (${vehicle.license_plate})` : ""}${customer ? ` - ${customer.full_name}` : ""}`,
-      repair_order_id: ro.id,
-      payment_id: payment.id,
-      notes:
-        input.notes ?? `Tự động ghi nhận từ phiếu thanh toán ${paymentCode}`,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.payments.unshift(payment);
-    store.cashflowTransactions.unshift(cashflow);
-    await writeLocalStore(store);
-    await recalculateRepairOrderPaymentTotals(ro.id);
-    return payment;
-  }
 
   const supabase = await createSupabaseServerClient();
   const [
@@ -374,20 +258,6 @@ export async function recordRepairOrderPayment(
 export async function deleteRepairOrderPayment(
   paymentId: string
 ): Promise<string> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const target = store.payments.find((p) => p.id === paymentId);
-    if (!target) throw new Error("Không tìm thấy khoản thanh toán cần xóa.");
-
-    store.payments = store.payments.filter((p) => p.id !== paymentId);
-    store.cashflowTransactions = store.cashflowTransactions.filter(
-      (t) => t.payment_id !== paymentId
-    );
-    await writeLocalStore(store);
-    await recalculateRepairOrderPaymentTotals(target.repair_order_id);
-    return target.repair_order_id;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: target, error: findErr } = await supabase
     .from("payments")
@@ -415,41 +285,28 @@ export async function deleteRepairOrderPayment(
 export async function listCashflowTransactions(
   filters?: CashflowFilterParams
 ): Promise<CashflowTransactionWithRelations[]> {
-  let transactions: CashflowTransaction[];
-  let repairOrders: RepairOrder[];
-  let customers: Customer[];
-  let vehicles: Vehicle[];
+  const supabase = await createSupabaseServerClient();
+  const [cfRes, roRes, cRes, vRes] = await Promise.all([
+    supabase
+      .from("cashflow_transactions")
+      .select("*")
+      .order("transaction_date", { ascending: false }),
+    supabase
+      .from("repair_orders")
+      .select("id, code, customer_id, vehicle_id"),
+    supabase.from("customers").select("id, full_name"),
+    supabase.from("vehicles").select("id, license_plate"),
+  ]);
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    transactions = store.cashflowTransactions;
-    repairOrders = store.repairOrders;
-    customers = store.customers;
-    vehicles = store.vehicles;
-  } else {
-    const supabase = await createSupabaseServerClient();
-    const [cfRes, roRes, cRes, vRes] = await Promise.all([
-      supabase
-        .from("cashflow_transactions")
-        .select("*")
-        .order("transaction_date", { ascending: false }),
-      supabase
-        .from("repair_orders")
-        .select("id, code, customer_id, vehicle_id"),
-      supabase.from("customers").select("id, full_name"),
-      supabase.from("vehicles").select("id, license_plate"),
-    ]);
+  if (cfRes.error) throw new Error(cfRes.error.message);
+  if (roRes.error) throw new Error(roRes.error.message);
+  if (cRes.error) throw new Error(cRes.error.message);
+  if (vRes.error) throw new Error(vRes.error.message);
 
-    if (cfRes.error) throw new Error(cfRes.error.message);
-    if (roRes.error) throw new Error(roRes.error.message);
-    if (cRes.error) throw new Error(cRes.error.message);
-    if (vRes.error) throw new Error(vRes.error.message);
-
-    transactions = (cfRes.data ?? []) as CashflowTransaction[];
-    repairOrders = (roRes.data ?? []) as RepairOrder[];
-    customers = (cRes.data ?? []) as Customer[];
-    vehicles = (vRes.data ?? []) as Vehicle[];
-  }
+  const transactions = (cfRes.data ?? []) as CashflowTransaction[];
+  const repairOrders = (roRes.data ?? []) as RepairOrder[];
+  const customers = (cRes.data ?? []) as Customer[];
+  const vehicles = (vRes.data ?? []) as Vehicle[];
 
   const roMap = new Map(repairOrders.map((r) => [r.id, r]));
   const cMap = new Map(customers.map((c) => [c.id, c]));
@@ -501,32 +358,6 @@ export async function createManualCashflowTransaction(
   const now = new Date().toISOString();
   const prefix = input.tx_type === "income" ? "PT" : "PC";
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const code = generateNextCode(
-      prefix,
-      store.cashflowTransactions.map((t) => t.code)
-    );
-    const created: CashflowTransaction = {
-      id: randomUUID(),
-      code,
-      tx_type: input.tx_type,
-      category: input.category,
-      transaction_date: input.transaction_date || now,
-      amount: input.amount,
-      payment_method: input.payment_method,
-      description: input.description,
-      repair_order_id: null,
-      payment_id: null,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-    store.cashflowTransactions.unshift(created);
-    await writeLocalStore(store);
-    return created;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: eErr } = await supabase
     .from("cashflow_transactions")
@@ -562,22 +393,6 @@ export async function createManualCashflowTransaction(
 export async function deleteManualCashflowTransaction(
   id: string
 ): Promise<void> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const target = store.cashflowTransactions.find((t) => t.id === id);
-    if (!target) throw new Error("Không tìm thấy giao dịch cần xóa.");
-    if (target.payment_id) {
-      throw new Error(
-        "Giao dịch này tự động liên kết với phiếu thanh toán hồ sơ xe. Hãy xóa trong phần Thanh toán của hồ sơ để công nợ luôn khớp."
-      );
-    }
-    store.cashflowTransactions = store.cashflowTransactions.filter(
-      (t) => t.id !== id
-    );
-    await writeLocalStore(store);
-    return;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: target, error: findErr } = await supabase
     .from("cashflow_transactions")
@@ -607,47 +422,32 @@ export async function getFinanceOverview(): Promise<{
   orderDebts: RepairOrderDebtItem[];
   customerDebts: CustomerDebtSummary[];
 }> {
-  let repairOrders: RepairOrder[];
-  let customers: Customer[];
-  let vehicles: Vehicle[];
-  let payments: Payment[];
-  let rawTransactions: CashflowTransaction[];
+  const supabase = await createSupabaseServerClient();
+  const [roRes, cRes, vRes, pRes, cfRes] = await Promise.all([
+    supabase
+      .from("repair_orders")
+      .select("*")
+      .order("received_at", { ascending: false }),
+    supabase.from("customers").select("*"),
+    supabase.from("vehicles").select("*"),
+    supabase.from("payments").select("id, repair_order_id, amount"),
+    supabase
+      .from("cashflow_transactions")
+      .select("*")
+      .order("transaction_date", { ascending: false }),
+  ]);
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    repairOrders = store.repairOrders;
-    customers = store.customers;
-    vehicles = store.vehicles;
-    payments = store.payments;
-    rawTransactions = store.cashflowTransactions;
-  } else {
-    const supabase = await createSupabaseServerClient();
-    const [roRes, cRes, vRes, pRes, cfRes] = await Promise.all([
-      supabase
-        .from("repair_orders")
-        .select("*")
-        .order("received_at", { ascending: false }),
-      supabase.from("customers").select("*"),
-      supabase.from("vehicles").select("*"),
-      supabase.from("payments").select("id, repair_order_id, amount"),
-      supabase
-        .from("cashflow_transactions")
-        .select("*")
-        .order("transaction_date", { ascending: false }),
-    ]);
+  if (roRes.error) throw new Error(roRes.error.message);
+  if (cRes.error) throw new Error(cRes.error.message);
+  if (vRes.error) throw new Error(vRes.error.message);
+  if (pRes.error) throw new Error(pRes.error.message);
+  if (cfRes.error) throw new Error(cfRes.error.message);
 
-    if (roRes.error) throw new Error(roRes.error.message);
-    if (cRes.error) throw new Error(cRes.error.message);
-    if (vRes.error) throw new Error(vRes.error.message);
-    if (pRes.error) throw new Error(pRes.error.message);
-    if (cfRes.error) throw new Error(cfRes.error.message);
-
-    repairOrders = (roRes.data ?? []) as RepairOrder[];
-    customers = (cRes.data ?? []) as Customer[];
-    vehicles = (vRes.data ?? []) as Vehicle[];
-    payments = (pRes.data ?? []) as Payment[];
-    rawTransactions = (cfRes.data ?? []) as CashflowTransaction[];
-  }
+  const repairOrders = (roRes.data ?? []) as RepairOrder[];
+  const customers = (cRes.data ?? []) as Customer[];
+  const vehicles = (vRes.data ?? []) as Vehicle[];
+  const payments = (pRes.data ?? []) as Payment[];
+  const rawTransactions = (cfRes.data ?? []) as CashflowTransaction[];
 
   const cMap = new Map(customers.map((c) => [c.id, c]));
   const vMap = new Map(vehicles.map((v) => [v.id, v]));
@@ -801,58 +601,6 @@ export async function getFinanceOverview(): Promise<{
 export async function getPaymentReceiptForExport(
   repairOrderId: string
 ): Promise<PaymentReceiptExportBundle | null> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const ro = store.repairOrders.find((r) => r.id === repairOrderId);
-    if (!ro) return null;
-
-    const customer = store.customers.find((c) => c.id === ro.customer_id);
-    const vehicle = store.vehicles.find((v) => v.id === ro.vehicle_id);
-    if (!customer || !vehicle) return null;
-
-    const quotes = store.quotations
-      .filter((q) => q.repair_order_id === repairOrderId)
-      .sort((a, b) => a.version_number - b.version_number);
-    const qMap = new Map(quotes.map((q) => [q.id, q]));
-
-    const approvedItems = store.quotationItems
-      .filter(
-        (i) => qMap.has(i.quotation_id) && i.approval_status === "approved"
-      )
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((i) => {
-        const q = qMap.get(i.quotation_id);
-        return {
-          item_code: i.item_code,
-          item_name: i.item_name,
-          item_type: i.item_type,
-          unit: i.unit,
-          quantity: Number(i.quantity),
-          unit_price: Number(i.unit_price),
-          line_total: Number(i.line_total),
-          quotation_code: q?.code ?? "",
-          is_supplementary: Boolean(q?.is_supplementary),
-        };
-      });
-
-    const payments = store.payments
-      .filter((p) => p.repair_order_id === repairOrderId)
-      .sort((a, b) => a.payment_date.localeCompare(b.payment_date))
-      .map(normalizePayment);
-
-    return {
-      repairOrder: {
-        ...ro,
-        total_amount: Number(ro.total_amount),
-        paid_amount: Number(ro.paid_amount),
-      },
-      customer,
-      vehicle,
-      approvedItems,
-      payments,
-    };
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: ro, error: rErr } = await supabase
     .from("repair_orders")

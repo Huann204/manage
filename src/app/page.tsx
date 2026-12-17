@@ -3,7 +3,6 @@ import {
   ArrowRight,
   CalendarClock,
   Car,
-  CheckCircle2,
   ClipboardCheck,
   Cog,
   FileSpreadsheet,
@@ -40,15 +39,15 @@ import { REPAIR_ORDER_STATUS_META } from "@/types/domain";
 export const dynamic = "force-dynamic";
 
 const WORKSHOP_STEPS = [
-  { step: 1, title: "Đặt lịch hẹn", phase: "Đã xong", active: true },
-  { step: 2, title: "Tiếp nhận xe", phase: "Đã xong", active: true },
-  { step: 3, title: "Kiểm tra xe", phase: "Đã xong", active: true },
-  { step: 4, title: "Lập báo giá", phase: "Đã xong", active: true },
-  { step: 5, title: "Lệnh sửa chữa", phase: "Đã xong", active: true },
-  { step: 6, title: "Phân công KTV", phase: "Đã xong", active: true },
-  { step: 7, title: "Kiểm tra CL (QC)", phase: "Đã xong", active: true },
-  { step: 8, title: "Bàn giao xe", phase: "Đã xong", active: true },
-  { step: 9, title: "Thanh toán & Công nợ", phase: "Đã xong", active: true },
+  { step: 1, title: "Đặt lịch hẹn", dept: "Cố vấn DV", href: "/appointments" },
+  { step: 2, title: "Tiếp nhận xe", dept: "Cố vấn DV", href: "/receptions" },
+  { step: 3, title: "Kiểm tra tình trạng xe", dept: "Kỹ thuật", href: "/receptions" },
+  { step: 4, title: "Lập báo giá & Duyệt giá", dept: "Cố vấn DV", href: "/quotations" },
+  { step: 5, title: "Lập lệnh sửa chữa", dept: "Điều phối", href: "/work-orders" },
+  { step: 6, title: "Phân công kỹ thuật viên", dept: "Điều phối", href: "/work-orders" },
+  { step: 7, title: "Kiểm tra chất lượng (QC)", dept: "Kiểm định", href: "/work-orders" },
+  { step: 8, title: "Bàn giao xe cho khách", dept: "Cố vấn DV", href: "/receptions" },
+  { step: 9, title: "Thanh toán & Công nợ", dept: "Thu ngân", href: "/finance" },
 ];
 
 export default async function DashboardPage() {
@@ -94,15 +93,11 @@ export default async function DashboardPage() {
       <Card>
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
-            <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Hoàn thiện toàn bộ 4 phân hệ: Quy trình xưởng – Khách &amp; Xe – Tài chính – Danh mục
-            </Badge>
-            <h2 className="mt-2 text-lg font-bold text-slate-900 sm:text-xl">
+            <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
               Tổng quan Hoạt động Xưởng Ô tô
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              Theo dõi lịch hẹn sắp đến, xe đang tiếp nhận/kiểm tra tại xưởng và tra cứu nhanh danh mục chuẩn.
+              Theo dõi lịch hẹn sắp đến, xe đang xử lý tại xưởng, công nợ thu chi và tra cứu danh mục dịch vụ – phụ tùng.
             </p>
           </div>
 
@@ -293,38 +288,31 @@ export default async function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
             <CardTitle className="text-sm sm:text-base">
-              Tiến độ Quy trình tại xưởng
+              Quy trình Dịch vụ tại Xưởng
             </CardTitle>
             <CardDescription>
-              Đã hoàn thành 9/9 công đoạn từ Đặt lịch đến Thanh toán &amp; Công nợ:
+              Lối tắt nhanh theo 9 công đoạn xử lý lượt xe vào xưởng:
             </CardDescription>
           </CardHeader>
 
           <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-            <ol className="space-y-2">
+            <ol className="space-y-1.5">
               {WORKSHOP_STEPS.map((item) => (
-                <li
-                  key={item.step}
-                  className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
-                >
-                  <span className="flex items-center gap-2.5 font-medium text-slate-700">
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                        item.active
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-200 text-slate-700"
-                      }`}
-                    >
-                      {item.step}
-                    </span>
-                    {item.title}
-                  </span>
-                  <Badge
-                    variant={item.active ? "success" : "outline"}
-                    className="text-[11px]"
+                <li key={item.step}>
+                  <Link
+                    href={item.href}
+                    className="group flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2 text-xs transition-colors hover:border-blue-200 hover:bg-blue-50/50"
                   >
-                    {item.phase}
-                  </Badge>
+                    <span className="flex items-center gap-2.5 font-medium text-slate-700 group-hover:text-slate-900">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600/10 text-[11px] font-bold text-blue-700 group-hover:bg-blue-600 group-hover:text-white">
+                        {item.step}
+                      </span>
+                      {item.title}
+                    </span>
+                    <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-500 shadow-sm ring-1 ring-slate-200/70 group-hover:text-primary">
+                      {item.dept}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ol>

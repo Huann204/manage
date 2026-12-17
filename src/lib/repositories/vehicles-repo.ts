@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   formatLicensePlateDisplay,
@@ -71,15 +68,13 @@ function attachCustomersToVehicles(
 export async function listVehicles(
   filters?: VehicleFilterParams
 ): Promise<VehicleWithCustomer[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return attachCustomersToVehicles(store.vehicles, store.customers, filters);
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: vehicles, error: vErr }, { data: customers, error: cErr }] =
     await Promise.all([
-      supabase.from("vehicles").select("*").order("updated_at", { ascending: false }),
+      supabase
+        .from("vehicles")
+        .select("*")
+        .order("updated_at", { ascending: false }),
       supabase.from("customers").select("*"),
     ]);
 
@@ -98,54 +93,6 @@ export async function createVehicle(
 ): Promise<VehicleWithCustomer> {
   const plateNorm = normalizeLicensePlate(input.license_plate);
   const plateDisplay = formatLicensePlateDisplay(input.license_plate);
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const owner = store.customers.find((c) => c.id === input.customer_id);
-    if (!owner) {
-      throw new Error("Khách hàng sở hữu xe không tồn tại.");
-    }
-
-    const dup = store.vehicles.find((v) => v.license_plate_norm === plateNorm);
-    if (dup) {
-      const dupOwner = store.customers.find((c) => c.id === dup.customer_id);
-      throw new Error(
-        `Biển số ${dup.license_plate} đã tồn tại trên hệ thống (chủ xe: ${
-          dupOwner?.full_name ?? "Không rõ"
-        }).`
-      );
-    }
-
-    const now = new Date().toISOString();
-    const created: Vehicle = {
-      id: randomUUID(),
-      customer_id: input.customer_id,
-      license_plate: plateDisplay,
-      license_plate_norm: plateNorm,
-      brand: input.brand,
-      model: input.model,
-      year: input.year ?? null,
-      color: input.color ?? null,
-      vin: input.vin ?? null,
-      last_odometer_km: input.last_odometer_km ?? null,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.vehicles.unshift(created);
-    await writeLocalStore(store);
-
-    return {
-      ...created,
-      customer: {
-        id: owner.id,
-        code: owner.code,
-        full_name: owner.full_name,
-        phone: owner.phone,
-      },
-    };
-  }
 
   const supabase = await createSupabaseServerClient();
   const { data: dup } = await supabase
@@ -201,56 +148,6 @@ export async function updateVehicle(
 ): Promise<VehicleWithCustomer> {
   const plateNorm = normalizeLicensePlate(input.license_plate);
   const plateDisplay = formatLicensePlateDisplay(input.license_plate);
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.vehicles.findIndex((v) => v.id === id);
-    if (idx === -1) {
-      throw new Error("Không tìm thấy thông tin xe cần cập nhật.");
-    }
-
-    const owner = store.customers.find((c) => c.id === input.customer_id);
-    if (!owner) {
-      throw new Error("Khách hàng sở hữu xe không tồn tại.");
-    }
-
-    const dup = store.vehicles.find(
-      (v) => v.id !== id && v.license_plate_norm === plateNorm
-    );
-    if (dup) {
-      throw new Error(
-        `Biển số ${dup.license_plate} đã được gán cho một xe khác.`
-      );
-    }
-
-    const updated: Vehicle = {
-      ...store.vehicles[idx],
-      customer_id: input.customer_id,
-      license_plate: plateDisplay,
-      license_plate_norm: plateNorm,
-      brand: input.brand,
-      model: input.model,
-      year: input.year ?? null,
-      color: input.color ?? null,
-      vin: input.vin ?? null,
-      last_odometer_km: input.last_odometer_km ?? null,
-      notes: input.notes ?? null,
-      updated_at: new Date().toISOString(),
-    };
-
-    store.vehicles[idx] = updated;
-    await writeLocalStore(store);
-
-    return {
-      ...updated,
-      customer: {
-        id: owner.id,
-        code: owner.code,
-        full_name: owner.full_name,
-        phone: owner.phone,
-      },
-    };
-  }
 
   const supabase = await createSupabaseServerClient();
   const { data: dup } = await supabase

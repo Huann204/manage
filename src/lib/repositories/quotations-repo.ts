@@ -1,7 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
 import { resolvePaymentStatus } from "@/lib/repositories/finance-repo";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
 import type {
@@ -62,59 +59,6 @@ function normalizeQuotationItem(raw: QuotationItem): QuotationItem {
 async function recalculateQuotationAndOrderTotals(
   quotationId: string
 ): Promise<void> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const qIdx = store.quotations.findIndex((q) => q.id === quotationId);
-    if (qIdx === -1) return;
-
-    const items = store.quotationItems.filter(
-      (i) => i.quotation_id === quotationId
-    );
-    const totalQuoted = items.reduce((sum, i) => sum + Number(i.line_total), 0);
-    const totalApproved = items
-      .filter((i) => i.approval_status === "approved")
-      .reduce((sum, i) => sum + Number(i.line_total), 0);
-
-    const allResolved =
-      items.length > 0 && items.every((i) => i.approval_status !== "pending");
-    const hasPending = items.some((i) => i.approval_status === "pending");
-
-    let nextStatus = store.quotations[qIdx].status;
-    if (allResolved) {
-      nextStatus = "finalized";
-    } else if (nextStatus === "finalized" && hasPending) {
-      nextStatus = "sent";
-    }
-
-    const now = new Date().toISOString();
-    store.quotations[qIdx] = {
-      ...store.quotations[qIdx],
-      total_quoted: totalQuoted,
-      total_approved: totalApproved,
-      status: nextStatus,
-      updated_at: now,
-    };
-
-    const repairOrderId = store.quotations[qIdx].repair_order_id;
-    const roIdx = store.repairOrders.findIndex((r) => r.id === repairOrderId);
-    if (roIdx !== -1) {
-      const roApprovedTotal = store.quotations
-        .filter((q) => q.repair_order_id === repairOrderId)
-        .reduce((sum, q) => sum + Number(q.total_approved), 0);
-      const paidAmount = Number(store.repairOrders[roIdx].paid_amount);
-
-      store.repairOrders[roIdx] = {
-        ...store.repairOrders[roIdx],
-        total_amount: roApprovedTotal,
-        payment_status: resolvePaymentStatus(roApprovedTotal, paidAmount),
-        updated_at: now,
-      };
-    }
-
-    await writeLocalStore(store);
-    return;
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: quotation, error: qErr }, { data: items, error: iErr }] =
     await Promise.all([
@@ -197,20 +141,6 @@ async function recalculateQuotationAndOrderTotals(
 export async function listQuotationsByRepairOrder(
   repairOrderId: string
 ): Promise<QuotationWithItems[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return store.quotations
-      .filter((q) => q.repair_order_id === repairOrderId)
-      .sort((a, b) => a.version_number - b.version_number)
-      .map((q) => ({
-        ...normalizeQuotation(q),
-        items: store.quotationItems
-          .filter((item) => item.quotation_id === q.id)
-          .sort((a, b) => a.created_at.localeCompare(b.created_at))
-          .map(normalizeQuotationItem),
-      }));
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: quotations, error: qErr } = await supabase
     .from("quotations")
@@ -248,48 +178,33 @@ export async function listQuotationsByRepairOrder(
 export async function listQuotations(
   filters?: QuotationFilterParams
 ): Promise<QuotationListItem[]> {
-  let quotations: Quotation[];
-  let items: QuotationItem[];
-  let repairOrders: RepairOrder[];
-  let customers: Customer[];
-  let vehicles: Vehicle[];
+  const supabase = await createSupabaseServerClient();
+  const [qRes, iRes, roRes, cRes, vRes] = await Promise.all([
+    supabase
+      .from("quotations")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase.from("quotation_items").select("*"),
+    supabase
+      .from("repair_orders")
+      .select("id, code, status, odometer_km, customer_id, vehicle_id"),
+    supabase.from("customers").select("id, code, full_name, phone"),
+    supabase
+      .from("vehicles")
+      .select("id, license_plate, brand, model, year"),
+  ]);
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    quotations = store.quotations;
-    items = store.quotationItems;
-    repairOrders = store.repairOrders;
-    customers = store.customers;
-    vehicles = store.vehicles;
-  } else {
-    const supabase = await createSupabaseServerClient();
-    const [qRes, iRes, roRes, cRes, vRes] = await Promise.all([
-      supabase
-        .from("quotations")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      supabase.from("quotation_items").select("*"),
-      supabase
-        .from("repair_orders")
-        .select("id, code, status, odometer_km, customer_id, vehicle_id"),
-      supabase.from("customers").select("id, code, full_name, phone"),
-      supabase
-        .from("vehicles")
-        .select("id, license_plate, brand, model, year"),
-    ]);
+  if (qRes.error) throw new Error(qRes.error.message);
+  if (iRes.error) throw new Error(iRes.error.message);
+  if (roRes.error) throw new Error(roRes.error.message);
+  if (cRes.error) throw new Error(cRes.error.message);
+  if (vRes.error) throw new Error(vRes.error.message);
 
-    if (qRes.error) throw new Error(qRes.error.message);
-    if (iRes.error) throw new Error(iRes.error.message);
-    if (roRes.error) throw new Error(roRes.error.message);
-    if (cRes.error) throw new Error(cRes.error.message);
-    if (vRes.error) throw new Error(vRes.error.message);
-
-    quotations = (qRes.data ?? []) as Quotation[];
-    items = (iRes.data ?? []) as QuotationItem[];
-    repairOrders = (roRes.data ?? []) as RepairOrder[];
-    customers = (cRes.data ?? []) as Customer[];
-    vehicles = (vRes.data ?? []) as Vehicle[];
-  }
+  const quotations = (qRes.data ?? []) as Quotation[];
+  const items = (iRes.data ?? []) as QuotationItem[];
+  const repairOrders = (roRes.data ?? []) as RepairOrder[];
+  const customers = (cRes.data ?? []) as Customer[];
+  const vehicles = (vRes.data ?? []) as Vehicle[];
 
   const roMap = new Map(repairOrders.map((r) => [r.id, r]));
   const cMap = new Map(customers.map((c) => [c.id, c]));
@@ -411,35 +326,6 @@ export interface QuotationExportBundle {
 export async function getQuotationForExport(
   quotationId: string
 ): Promise<QuotationExportBundle | null> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const rawQ = store.quotations.find((q) => q.id === quotationId);
-    if (!rawQ) return null;
-
-    const ro = store.repairOrders.find((r) => r.id === rawQ.repair_order_id);
-    if (!ro) return null;
-
-    const customer = store.customers.find((c) => c.id === ro.customer_id);
-    const vehicle = store.vehicles.find((v) => v.id === ro.vehicle_id);
-    if (!customer || !vehicle) return null;
-
-    const items = store.quotationItems
-      .filter((i) => i.quotation_id === quotationId)
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map(normalizeQuotationItem);
-
-    return {
-      quotation: { ...normalizeQuotation(rawQ), items },
-      repairOrder: {
-        ...ro,
-        total_amount: Number(ro.total_amount),
-        paid_amount: Number(ro.paid_amount),
-      },
-      customer,
-      vehicle,
-    };
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: rawQ, error: qErr } = await supabase
     .from("quotations")
@@ -494,114 +380,6 @@ export async function getQuotationForExport(
 export async function createQuotation(
   input: CreateQuotationInput
 ): Promise<Quotation> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex(
-      (r) => r.id === input.repair_order_id
-    );
-    if (roIdx === -1) {
-      throw new Error("Không tìm thấy hồ sơ lượt xe để lập báo giá.");
-    }
-
-    const existingForOrder = store.quotations.filter(
-      (q) => q.repair_order_id === input.repair_order_id
-    );
-    const nextVersion =
-      existingForOrder.reduce((m, q) => Math.max(m, q.version_number), 0) + 1;
-    const isSupplementary = nextVersion > 1;
-
-    const now = new Date().toISOString();
-    const newQuote: Quotation = {
-      id: randomUUID(),
-      code: generateNextQuotationCode(store.quotations),
-      repair_order_id: input.repair_order_id,
-      version_number: nextVersion,
-      is_supplementary: isSupplementary,
-      title: input.title,
-      status: "draft",
-      total_quoted: 0,
-      total_approved: 0,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.quotations.push(newQuote);
-
-    if (input.import_from_inspection && !isSupplementary) {
-      const inspItems = store.inspectionItems.filter(
-        (i) => i.repair_order_id === input.repair_order_id
-      );
-      const svcMap = new Map(store.services.map((s) => [s.id, s]));
-      const partMap = new Map(store.parts.map((p) => [p.id, p]));
-
-      for (const insp of inspItems) {
-        if (insp.suggested_service_id) {
-          const svc = svcMap.get(insp.suggested_service_id);
-          if (svc) {
-            store.quotationItems.push({
-              id: randomUUID(),
-              quotation_id: newQuote.id,
-              item_type: "service",
-              service_id: svc.id,
-              part_id: null,
-              item_code: svc.service_code,
-              item_name: svc.name,
-              unit: "Lần",
-              quantity: 1,
-              unit_price: svc.standard_price,
-              line_total: svc.standard_price,
-              approval_status: "pending",
-              approval_note: null,
-              approved_at: null,
-              created_at: now,
-              updated_at: now,
-            });
-          }
-        }
-        if (insp.suggested_part_id) {
-          const part = partMap.get(insp.suggested_part_id);
-          if (part) {
-            store.quotationItems.push({
-              id: randomUUID(),
-              quotation_id: newQuote.id,
-              item_type: "part",
-              service_id: null,
-              part_id: part.id,
-              item_code: part.part_code,
-              item_name: part.name,
-              unit: part.unit,
-              quantity: 1,
-              unit_price: part.reference_price,
-              line_total: part.reference_price,
-              approval_status: "pending",
-              approval_note: null,
-              approved_at: null,
-              created_at: now,
-              updated_at: now,
-            });
-          }
-        }
-      }
-    }
-
-    if (
-      store.repairOrders[roIdx].status === "received" ||
-      store.repairOrders[roIdx].status === "inspecting"
-    ) {
-      store.repairOrders[roIdx] = {
-        ...store.repairOrders[roIdx],
-        status: "quoted",
-        updated_at: now,
-      };
-    }
-
-    await writeLocalStore(store);
-    await recalculateQuotationAndOrderTotals(newQuote.id);
-    const updatedStore = await readLocalStore();
-    return updatedStore.quotations.find((q) => q.id === newQuote.id) ?? newQuote;
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: ro, error: roErr }, { data: allCodes, error: cErr }, { data: orderQuotes, error: oqErr }] =
     await Promise.all([
@@ -740,37 +518,6 @@ export async function addQuotationItem(
 ): Promise<QuotationItem> {
   const lineTotal = Math.round(input.quantity * input.unit_price);
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const quote = store.quotations.find((q) => q.id === quotationId);
-    if (!quote) throw new Error("Không tìm thấy phiếu báo giá.");
-
-    const now = new Date().toISOString();
-    const created: QuotationItem = {
-      id: randomUUID(),
-      quotation_id: quotationId,
-      item_type: input.item_type,
-      service_id: input.item_type === "service" ? input.service_id ?? null : null,
-      part_id: input.item_type === "part" ? input.part_id ?? null : null,
-      item_code: input.item_code,
-      item_name: input.item_name,
-      unit: input.unit,
-      quantity: input.quantity,
-      unit_price: input.unit_price,
-      line_total: lineTotal,
-      approval_status: "pending",
-      approval_note: null,
-      approved_at: null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.quotationItems.push(created);
-    await writeLocalStore(store);
-    await recalculateQuotationAndOrderTotals(quotationId);
-    return created;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("quotation_items")
@@ -802,33 +549,6 @@ export async function updateQuotationItem(
 ): Promise<QuotationItem> {
   const lineTotal = Math.round(input.quantity * input.unit_price);
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.quotationItems.findIndex(
-      (i) => i.id === itemId && i.quotation_id === quotationId
-    );
-    if (idx === -1) throw new Error("Không tìm thấy hạng mục báo giá.");
-
-    const updated: QuotationItem = {
-      ...store.quotationItems[idx],
-      item_type: input.item_type,
-      service_id: input.item_type === "service" ? input.service_id ?? null : null,
-      part_id: input.item_type === "part" ? input.part_id ?? null : null,
-      item_code: input.item_code,
-      item_name: input.item_name,
-      unit: input.unit,
-      quantity: input.quantity,
-      unit_price: input.unit_price,
-      line_total: lineTotal,
-      updated_at: new Date().toISOString(),
-    };
-
-    store.quotationItems[idx] = updated;
-    await writeLocalStore(store);
-    await recalculateQuotationAndOrderTotals(quotationId);
-    return updated;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("quotation_items")
@@ -857,16 +577,6 @@ export async function deleteQuotationItem(
   quotationId: string,
   itemId: string
 ): Promise<void> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    store.quotationItems = store.quotationItems.filter(
-      (i) => !(i.id === itemId && i.quotation_id === quotationId)
-    );
-    await writeLocalStore(store);
-    await recalculateQuotationAndOrderTotals(quotationId);
-    return;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("quotation_items")
@@ -886,30 +596,6 @@ export async function updateQuotationItemApproval(
 ): Promise<QuotationItem> {
   const approvedAt =
     approvalStatus === "pending" ? null : new Date().toISOString();
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.quotationItems.findIndex(
-      (i) => i.id === itemId && i.quotation_id === quotationId
-    );
-    if (idx === -1) throw new Error("Không tìm thấy hạng mục báo giá.");
-
-    const updated: QuotationItem = {
-      ...store.quotationItems[idx],
-      approval_status: approvalStatus,
-      approval_note:
-        approvalNote !== undefined
-          ? approvalNote
-          : store.quotationItems[idx].approval_note,
-      approved_at: approvedAt,
-      updated_at: new Date().toISOString(),
-    };
-
-    store.quotationItems[idx] = updated;
-    await writeLocalStore(store);
-    await recalculateQuotationAndOrderTotals(quotationId);
-    return updated;
-  }
 
   const supabase = await createSupabaseServerClient();
   const patch: Record<string, unknown> = {
@@ -937,20 +623,6 @@ export async function updateQuotationStatus(
   quotationId: string,
   status: QuotationStatus
 ): Promise<Quotation> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.quotations.findIndex((q) => q.id === quotationId);
-    if (idx === -1) throw new Error("Không tìm thấy báo giá.");
-
-    store.quotations[idx] = {
-      ...store.quotations[idx],
-      status,
-      updated_at: new Date().toISOString(),
-    };
-    await writeLocalStore(store);
-    return normalizeQuotation(store.quotations[idx]);
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("quotations")

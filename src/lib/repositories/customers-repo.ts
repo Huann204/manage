@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate, normalizePhone } from "@/lib/utils/format";
 import type { CustomerInput } from "@/lib/validations/foundation";
@@ -78,15 +75,13 @@ function attachVehiclesToCustomers(
 }
 
 export async function listCustomers(search?: string): Promise<CustomerListItem[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return attachVehiclesToCustomers(store.customers, store.vehicles, search);
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: customers, error: cErr }, { data: vehicles, error: vErr }] =
     await Promise.all([
-      supabase.from("customers").select("*").order("updated_at", { ascending: false }),
+      supabase
+        .from("customers")
+        .select("*")
+        .order("updated_at", { ascending: false }),
       supabase.from("vehicles").select("*"),
     ]);
 
@@ -103,16 +98,6 @@ export async function listCustomers(search?: string): Promise<CustomerListItem[]
 export async function getCustomerById(
   id: string
 ): Promise<CustomerWithVehicles | null> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const customer = store.customers.find((c) => c.id === id);
-    if (!customer) return null;
-    const vehicles = store.vehicles
-      .filter((v) => v.customer_id === id)
-      .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-    return { ...customer, vehicles };
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: customer, error: cErr }, { data: vehicles, error: vErr }] =
     await Promise.all([
@@ -136,33 +121,6 @@ export async function getCustomerById(
 
 export async function createCustomer(input: CustomerInput): Promise<Customer> {
   const normalizedPhone = normalizePhone(input.phone);
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const duplicate = store.customers.find((c) => c.phone === normalizedPhone);
-    if (duplicate) {
-      throw new Error(
-        `Số điện thoại ${normalizedPhone} đã thuộc về khách hàng ${duplicate.full_name} (${duplicate.code}).`
-      );
-    }
-
-    const now = new Date().toISOString();
-    const created: Customer = {
-      id: randomUUID(),
-      code: generateNextCustomerCode(store.customers),
-      full_name: input.full_name,
-      phone: normalizedPhone,
-      email: input.email ?? null,
-      address: input.address ?? null,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.customers.unshift(created);
-    await writeLocalStore(store);
-    return created;
-  }
 
   const supabase = await createSupabaseServerClient();
   const { data: existingList, error: listErr } = await supabase
@@ -200,37 +158,6 @@ export async function updateCustomer(
   input: CustomerInput
 ): Promise<Customer> {
   const normalizedPhone = normalizePhone(input.phone);
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.customers.findIndex((c) => c.id === id);
-    if (idx === -1) {
-      throw new Error("Không tìm thấy hồ sơ khách hàng cần cập nhật.");
-    }
-
-    const duplicate = store.customers.find(
-      (c) => c.id !== id && c.phone === normalizedPhone
-    );
-    if (duplicate) {
-      throw new Error(
-        `Số điện thoại ${normalizedPhone} đã thuộc về khách hàng ${duplicate.full_name} (${duplicate.code}).`
-      );
-    }
-
-    const updated: Customer = {
-      ...store.customers[idx],
-      full_name: input.full_name,
-      phone: normalizedPhone,
-      email: input.email ?? null,
-      address: input.address ?? null,
-      notes: input.notes ?? null,
-      updated_at: new Date().toISOString(),
-    };
-
-    store.customers[idx] = updated;
-    await writeLocalStore(store);
-    return updated;
-  }
 
   const supabase = await createSupabaseServerClient();
   const { data: dup } = await supabase

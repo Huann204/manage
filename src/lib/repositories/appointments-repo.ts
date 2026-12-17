@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
 import type { AppointmentInput } from "@/lib/validations/workshop";
@@ -118,17 +115,6 @@ function joinAppointments(
 export async function listAppointments(
   filters?: AppointmentFilterParams
 ): Promise<AppointmentWithRelations[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return joinAppointments(
-      store.appointments,
-      store.customers,
-      store.vehicles,
-      store.repairOrders,
-      filters
-    );
-  }
-
   const supabase = await createSupabaseServerClient();
   const [
     { data: appointments, error: aErr },
@@ -164,32 +150,6 @@ export async function listAppointments(
 export async function createAppointment(
   input: AppointmentInput
 ): Promise<Appointment> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const vehicle = store.vehicles.find((v) => v.id === input.vehicle_id);
-    if (!vehicle) {
-      throw new Error("Không tìm thấy phương tiện đã chọn.");
-    }
-
-    const now = new Date().toISOString();
-    const created: Appointment = {
-      id: randomUUID(),
-      code: generateNextAppointmentCode(store.appointments),
-      customer_id: vehicle.customer_id,
-      vehicle_id: vehicle.id,
-      scheduled_at: input.scheduled_at,
-      service_request: input.service_request,
-      status: input.status === "checked_in" ? "confirmed" : input.status,
-      notes: input.notes ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    store.appointments.unshift(created);
-    await writeLocalStore(store);
-    return created;
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: vehicle, error: vErr }, { data: existing, error: lErr }] =
     await Promise.all([
@@ -229,35 +189,6 @@ export async function updateAppointment(
   id: string,
   input: AppointmentInput
 ): Promise<Appointment> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.appointments.findIndex((a) => a.id === id);
-    if (idx === -1) throw new Error("Không tìm thấy lịch hẹn cần cập nhật.");
-    if (store.appointments[idx].status === "checked_in") {
-      throw new Error(
-        "Lịch hẹn này đã được tiếp nhận vào xưởng, không thể chỉnh sửa lại."
-      );
-    }
-
-    const vehicle = store.vehicles.find((v) => v.id === input.vehicle_id);
-    if (!vehicle) throw new Error("Không tìm thấy phương tiện đã chọn.");
-
-    const updated: Appointment = {
-      ...store.appointments[idx],
-      customer_id: vehicle.customer_id,
-      vehicle_id: vehicle.id,
-      scheduled_at: input.scheduled_at,
-      service_request: input.service_request,
-      status: input.status === "checked_in" ? "confirmed" : input.status,
-      notes: input.notes ?? null,
-      updated_at: new Date().toISOString(),
-    };
-
-    store.appointments[idx] = updated;
-    await writeLocalStore(store);
-    return updated;
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: current, error: curErr }, { data: vehicle, error: vErr }] =
     await Promise.all([
@@ -303,23 +234,6 @@ export async function updateAppointmentStatus(
   id: string,
   nextStatus: AppointmentStatus
 ): Promise<Appointment> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.appointments.findIndex((a) => a.id === id);
-    if (idx === -1) throw new Error("Không tìm thấy lịch hẹn.");
-    if (store.appointments[idx].status === "checked_in") {
-      throw new Error("Lịch hẹn đã tiếp nhận xe, không thể đổi trạng thái.");
-    }
-
-    store.appointments[idx] = {
-      ...store.appointments[idx],
-      status: nextStatus,
-      updated_at: new Date().toISOString(),
-    };
-    await writeLocalStore(store);
-    return store.appointments[idx];
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: current, error: curErr } = await supabase
     .from("appointments")

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import {
   createCustomer,
   updateCustomer,
@@ -33,6 +34,7 @@ export async function createCustomerAction(
   }
 
   try {
+    await requirePermission("customers:manage");
     const created = await createCustomer(parsed.data);
     revalidatePath("/");
     revalidatePath("/customers");
@@ -67,6 +69,7 @@ export async function updateCustomerAction(
   }
 
   try {
+    await requirePermission("customers:manage");
     const updated = await updateCustomer(id, parsed.data);
     revalidatePath("/");
     revalidatePath("/customers");

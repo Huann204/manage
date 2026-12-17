@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
 import type { HandoverInput, TechnicianInput } from "@/lib/validations/workshop";
@@ -61,11 +58,6 @@ function normalizeTask(raw: WorkOrderTask): WorkOrderTask {
 }
 
 export async function listTechnicians(): Promise<Technician[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    return [...store.technicians].sort((a, b) => a.code.localeCompare(b.code));
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("technicians")
@@ -79,24 +71,6 @@ export async function listTechnicians(): Promise<Technician[]> {
 export async function createTechnician(
   input: TechnicianInput
 ): Promise<Technician> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const now = new Date().toISOString();
-    const created: Technician = {
-      id: randomUUID(),
-      code: generateNextTechnicianCode(store.technicians),
-      full_name: input.full_name,
-      specialty: input.specialty,
-      phone: input.phone ?? null,
-      is_active: true,
-      created_at: now,
-      updated_at: now,
-    };
-    store.technicians.push(created);
-    await writeLocalStore(store);
-    return created;
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: eErr } = await supabase
     .from("technicians")
@@ -124,19 +98,6 @@ export async function toggleTechnicianActive(
   id: string,
   isActive: boolean
 ): Promise<Technician> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.technicians.findIndex((t) => t.id === id);
-    if (idx === -1) throw new Error("Không tìm thấy kỹ thuật viên.");
-    store.technicians[idx] = {
-      ...store.technicians[idx],
-      is_active: isActive,
-      updated_at: new Date().toISOString(),
-    };
-    await writeLocalStore(store);
-    return store.technicians[idx];
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("technicians")
@@ -152,31 +113,6 @@ export async function toggleTechnicianActive(
 export async function listWorkOrderTasksByRepairOrder(
   repairOrderId: string
 ): Promise<WorkOrderTaskWithTechnician[]> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const techMap = new Map(store.technicians.map((t) => [t.id, t]));
-    return store.workOrderTasks
-      .filter((t) => t.repair_order_id === repairOrderId)
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((raw) => {
-        const task = normalizeTask(raw);
-        const tech = task.technician_id
-          ? techMap.get(task.technician_id)
-          : undefined;
-        return {
-          ...task,
-          technician: tech
-            ? {
-                id: tech.id,
-                code: tech.code,
-                full_name: tech.full_name,
-                specialty: tech.specialty,
-              }
-            : null,
-        };
-      });
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: tasks, error: tErr }, { data: techs, error: kErr }] =
     await Promise.all([
@@ -217,58 +153,39 @@ export async function listWorkOrderTasksByRepairOrder(
 export async function listWorkOrders(
   filters?: WorkOrderFilterParams
 ): Promise<WorkOrderSummaryItem[]> {
-  let repairOrders: RepairOrder[];
-  let customers: Customer[];
-  let vehicles: Vehicle[];
-  let quotations: Quotation[];
-  let quotationItems: QuotationItem[];
-  let tasks: WorkOrderTask[];
-  let technicians: Technician[];
+  const supabase = await createSupabaseServerClient();
+  const [roRes, cRes, vRes, qRes, qiRes, tRes, kRes] = await Promise.all([
+    supabase
+      .from("repair_orders")
+      .select("*")
+      .order("received_at", { ascending: false }),
+    supabase.from("customers").select("id, code, full_name, phone"),
+    supabase
+      .from("vehicles")
+      .select("id, license_plate, brand, model, year"),
+    supabase.from("quotations").select("id, repair_order_id"),
+    supabase
+      .from("quotation_items")
+      .select("id, quotation_id, approval_status"),
+    supabase.from("work_order_tasks").select("*"),
+    supabase.from("technicians").select("id, code, full_name"),
+  ]);
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    repairOrders = store.repairOrders;
-    customers = store.customers;
-    vehicles = store.vehicles;
-    quotations = store.quotations;
-    quotationItems = store.quotationItems;
-    tasks = store.workOrderTasks;
-    technicians = store.technicians;
-  } else {
-    const supabase = await createSupabaseServerClient();
-    const [roRes, cRes, vRes, qRes, qiRes, tRes, kRes] = await Promise.all([
-      supabase
-        .from("repair_orders")
-        .select("*")
-        .order("received_at", { ascending: false }),
-      supabase.from("customers").select("id, code, full_name, phone"),
-      supabase
-        .from("vehicles")
-        .select("id, license_plate, brand, model, year"),
-      supabase.from("quotations").select("id, repair_order_id"),
-      supabase
-        .from("quotation_items")
-        .select("id, quotation_id, approval_status"),
-      supabase.from("work_order_tasks").select("*"),
-      supabase.from("technicians").select("id, code, full_name"),
-    ]);
+  if (roRes.error) throw new Error(roRes.error.message);
+  if (cRes.error) throw new Error(cRes.error.message);
+  if (vRes.error) throw new Error(vRes.error.message);
+  if (qRes.error) throw new Error(qRes.error.message);
+  if (qiRes.error) throw new Error(qiRes.error.message);
+  if (tRes.error) throw new Error(tRes.error.message);
+  if (kRes.error) throw new Error(kRes.error.message);
 
-    if (roRes.error) throw new Error(roRes.error.message);
-    if (cRes.error) throw new Error(cRes.error.message);
-    if (vRes.error) throw new Error(vRes.error.message);
-    if (qRes.error) throw new Error(qRes.error.message);
-    if (qiRes.error) throw new Error(qiRes.error.message);
-    if (tRes.error) throw new Error(tRes.error.message);
-    if (kRes.error) throw new Error(kRes.error.message);
-
-    repairOrders = (roRes.data ?? []) as RepairOrder[];
-    customers = (cRes.data ?? []) as Customer[];
-    vehicles = (vRes.data ?? []) as Vehicle[];
-    quotations = (qRes.data ?? []) as Quotation[];
-    quotationItems = (qiRes.data ?? []) as QuotationItem[];
-    tasks = (tRes.data ?? []) as WorkOrderTask[];
-    technicians = (kRes.data ?? []) as Technician[];
-  }
+  const repairOrders = (roRes.data ?? []) as RepairOrder[];
+  const customers = (cRes.data ?? []) as Customer[];
+  const vehicles = (vRes.data ?? []) as Vehicle[];
+  const quotations = (qRes.data ?? []) as Quotation[];
+  const quotationItems = (qiRes.data ?? []) as QuotationItem[];
+  const tasks = (tRes.data ?? []) as WorkOrderTask[];
+  const technicians = (kRes.data ?? []) as Technician[];
 
   const cMap = new Map(customers.map((c) => [c.id, c]));
   const vMap = new Map(vehicles.map((v) => [v.id, v]));
@@ -447,44 +364,6 @@ export async function listWorkOrders(
 async function recalculateRepairOrderWorkflowStatus(
   repairOrderId: string
 ): Promise<RepairOrderStatus> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex((r) => r.id === repairOrderId);
-    if (roIdx === -1) throw new Error("Không tìm thấy hồ sơ lượt xe.");
-
-    const current = store.repairOrders[roIdx];
-    if (current.status === "delivered" || current.status === "cancelled") {
-      return current.status;
-    }
-
-    const tasks = store.workOrderTasks.filter(
-      (t) => t.repair_order_id === repairOrderId
-    );
-    if (tasks.length === 0) return current.status;
-
-    const allCompleted = tasks.every((t) => t.task_status === "completed");
-    const allQcPassed =
-      allCompleted && tasks.every((t) => t.qc_status === "passed");
-
-    let nextStatus: RepairOrderStatus = "repairing";
-    if (allQcPassed) {
-      nextStatus = "ready_for_delivery";
-    } else if (allCompleted) {
-      nextStatus = "qc_pending";
-    }
-
-    if (nextStatus !== current.status) {
-      store.repairOrders[roIdx] = {
-        ...current,
-        status: nextStatus,
-        updated_at: new Date().toISOString(),
-      };
-      await writeLocalStore(store);
-    }
-
-    return nextStatus;
-  }
-
   const supabase = await createSupabaseServerClient();
   const [{ data: ro, error: rErr }, { data: tasks, error: tErr }] =
     await Promise.all([
@@ -542,92 +421,6 @@ export async function syncWorkOrderFromApprovedQuotations(
   added_count: number;
   total_tasks: number;
 }> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex((r) => r.id === repairOrderId);
-    if (roIdx === -1) throw new Error("Không tìm thấy hồ sơ lượt xe.");
-
-    const ro = store.repairOrders[roIdx];
-    if (ro.status === "delivered" || ro.status === "cancelled") {
-      throw new Error(
-        "Hồ sơ đã bàn giao hoặc đã hủy, không thể lập hoặc đồng bộ lệnh sửa chữa."
-      );
-    }
-
-    const roQuoteIds = new Set(
-      store.quotations
-        .filter((q) => q.repair_order_id === repairOrderId)
-        .map((q) => q.id)
-    );
-    const approvedItems = store.quotationItems.filter(
-      (i) => roQuoteIds.has(i.quotation_id) && i.approval_status === "approved"
-    );
-
-    if (approvedItems.length === 0) {
-      throw new Error(
-        "Chưa có hạng mục nào được khách hàng đồng ý trong báo giá để lập lệnh sửa chữa."
-      );
-    }
-
-    const existingTasks = store.workOrderTasks.filter(
-      (t) => t.repair_order_id === repairOrderId
-    );
-    const syncedItemIds = new Set(
-      existingTasks
-        .map((t) => t.quotation_item_id)
-        .filter((id): id is string => Boolean(id))
-    );
-
-    const missingItems = approvedItems.filter((i) => !syncedItemIds.has(i.id));
-    const now = new Date().toISOString();
-
-    const workOrderCode =
-      ro.work_order_code ??
-      generateNextWorkOrderCode(
-        store.repairOrders.map((r) => r.work_order_code)
-      );
-
-    store.repairOrders[roIdx] = {
-      ...ro,
-      work_order_code: workOrderCode,
-      work_order_created_at: ro.work_order_created_at ?? now,
-      updated_at: now,
-    };
-
-    for (const item of missingItems) {
-      store.workOrderTasks.push({
-        id: randomUUID(),
-        repair_order_id: repairOrderId,
-        quotation_item_id: item.id,
-        task_code: item.item_code,
-        task_name: item.item_name,
-        item_type: item.item_type,
-        unit: item.unit,
-        quantity: Number(item.quantity),
-        technician_id: null,
-        task_status: "pending",
-        qc_status: "pending",
-        qc_note: null,
-        qc_checked_at: null,
-        rework_count: 0,
-        work_notes: null,
-        started_at: null,
-        completed_at: null,
-        created_at: now,
-        updated_at: now,
-      });
-    }
-
-    await writeLocalStore(store);
-    await recalculateRepairOrderWorkflowStatus(repairOrderId);
-
-    return {
-      work_order_code: workOrderCode,
-      added_count: missingItems.length,
-      total_tasks: existingTasks.length + missingItems.length,
-    };
-  }
-
   const supabase = await createSupabaseServerClient();
   const [
     { data: ro, error: rErr },
@@ -745,28 +538,6 @@ export async function assignTechnicianToTask(
   taskId: string,
   technicianId: string | null
 ): Promise<WorkOrderTask> {
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.workOrderTasks.findIndex((t) => t.id === taskId);
-    if (idx === -1) throw new Error("Không tìm thấy hạng mục sửa chữa.");
-
-    if (technicianId) {
-      const tech = store.technicians.find((k) => k.id === technicianId);
-      if (!tech) throw new Error("Không tìm thấy kỹ thuật viên đã chọn.");
-      if (!tech.is_active) {
-        throw new Error("Kỹ thuật viên này đang ở trạng thái ngừng phân công.");
-      }
-    }
-
-    store.workOrderTasks[idx] = {
-      ...store.workOrderTasks[idx],
-      technician_id: technicianId,
-      updated_at: new Date().toISOString(),
-    };
-    await writeLocalStore(store);
-    return store.workOrderTasks[idx];
-  }
-
   const supabase = await createSupabaseServerClient();
   if (technicianId) {
     const { data: tech, error: kErr } = await supabase
@@ -797,44 +568,6 @@ export async function updateWorkOrderTaskStatus(
   workNotes?: string | null
 ): Promise<WorkOrderTask> {
   const now = new Date().toISOString();
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.workOrderTasks.findIndex((t) => t.id === taskId);
-    if (idx === -1) throw new Error("Không tìm thấy hạng mục sửa chữa.");
-
-    const existing = store.workOrderTasks[idx];
-    const ro = store.repairOrders.find((r) => r.id === existing.repair_order_id);
-    if (ro && (ro.status === "delivered" || ro.status === "cancelled")) {
-      throw new Error("Hồ sơ đã bàn giao hoặc đã hủy, không thể đổi tiến độ.");
-    }
-
-    const nextStartedAt =
-      taskStatus === "in_progress" || taskStatus === "completed"
-        ? existing.started_at ?? now
-        : existing.started_at;
-    const nextCompletedAt = taskStatus === "completed" ? now : null;
-    const nextQcStatus =
-      taskStatus === "completed" && existing.qc_status === "failed"
-        ? "pending"
-        : taskStatus !== "completed" && existing.qc_status === "passed"
-          ? "pending"
-          : existing.qc_status;
-
-    store.workOrderTasks[idx] = {
-      ...existing,
-      task_status: taskStatus,
-      qc_status: nextQcStatus,
-      work_notes: workNotes !== undefined ? workNotes : existing.work_notes,
-      started_at: nextStartedAt,
-      completed_at: nextCompletedAt,
-      updated_at: now,
-    };
-
-    await writeLocalStore(store);
-    await recalculateRepairOrderWorkflowStatus(existing.repair_order_id);
-    return store.workOrderTasks[idx];
-  }
 
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: tErr } = await supabase
@@ -905,41 +638,6 @@ export async function recordTaskQcResult(
     );
   }
 
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const idx = store.workOrderTasks.findIndex((t) => t.id === taskId);
-    if (idx === -1) throw new Error("Không tìm thấy hạng mục sửa chữa.");
-
-    const existing = store.workOrderTasks[idx];
-    const ro = store.repairOrders.find((r) => r.id === existing.repair_order_id);
-    if (ro && (ro.status === "delivered" || ro.status === "cancelled")) {
-      throw new Error("Hồ sơ đã bàn giao hoặc đã hủy, không thể cập nhật QC.");
-    }
-
-    if (existing.task_status !== "completed") {
-      throw new Error(
-        "Chỉ kiểm tra chất lượng (QC) sau khi kỹ thuật viên đã báo hoàn thành hạng mục."
-      );
-    }
-
-    store.workOrderTasks[idx] = {
-      ...existing,
-      task_status: result === "failed" ? "rework" : "completed",
-      qc_status: result,
-      qc_note: trimmedNote,
-      qc_checked_at: now,
-      rework_count:
-        result === "failed"
-          ? Number(existing.rework_count ?? 0) + 1
-          : Number(existing.rework_count ?? 0),
-      updated_at: now,
-    };
-
-    await writeLocalStore(store);
-    await recalculateRepairOrderWorkflowStatus(existing.repair_order_id);
-    return store.workOrderTasks[idx];
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: tErr } = await supabase
     .from("work_order_tasks")
@@ -993,66 +691,6 @@ export async function completeVehicleHandover(
   input: HandoverInput
 ): Promise<RepairOrder> {
   const now = new Date().toISOString();
-
-  if (!isSupabaseConfigured()) {
-    const store = await readLocalStore();
-    const roIdx = store.repairOrders.findIndex((r) => r.id === repairOrderId);
-    if (roIdx === -1) throw new Error("Không tìm thấy hồ sơ lượt xe.");
-
-    const ro = store.repairOrders[roIdx];
-    if (ro.status === "delivered") {
-      throw new Error("Hồ sơ này đã được bàn giao xe trước đó.");
-    }
-    if (ro.status === "cancelled") {
-      throw new Error("Không thể bàn giao hồ sơ đã hủy.");
-    }
-
-    const tasks = store.workOrderTasks.filter(
-      (t) => t.repair_order_id === repairOrderId
-    );
-    if (tasks.length === 0) {
-      throw new Error(
-        "Hồ sơ chưa có hạng mục sửa chữa nào. Hãy lập lệnh sửa chữa và hoàn tất QC trước khi bàn giao."
-      );
-    }
-
-    const pendingOrRework = tasks.filter(
-      (t) => t.task_status !== "completed" || t.qc_status !== "passed"
-    );
-    if (pendingOrRework.length > 0) {
-      throw new Error(
-        `Còn ${pendingOrRework.length} hạng mục chưa hoàn tất sửa chữa hoặc chưa đạt kiểm tra chất lượng (QC).`
-      );
-    }
-
-    store.repairOrders[roIdx] = {
-      ...ro,
-      status: "delivered",
-      delivered_at: now,
-      handover_receiver_name: input.handover_receiver_name,
-      handover_odometer_km: input.handover_odometer_km,
-      handover_notes: input.handover_notes ?? null,
-      updated_at: now,
-    };
-
-    const vIdx = store.vehicles.findIndex((v) => v.id === ro.vehicle_id);
-    if (vIdx !== -1) {
-      const veh = store.vehicles[vIdx];
-      if (
-        veh.last_odometer_km === null ||
-        input.handover_odometer_km > veh.last_odometer_km
-      ) {
-        store.vehicles[vIdx] = {
-          ...veh,
-          last_odometer_km: input.handover_odometer_km,
-          updated_at: now,
-        };
-      }
-    }
-
-    await writeLocalStore(store);
-    return store.repairOrders[roIdx];
-  }
 
   const supabase = await createSupabaseServerClient();
   const [{ data: ro, error: rErr }, { data: tasks, error: tErr }] =

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth/session";
 import { createVehicle, updateVehicle } from "@/lib/repositories/vehicles-repo";
 import { vehicleSchema } from "@/lib/validations/foundation";
 import type { ActionResult, VehicleWithCustomer } from "@/types/domain";
@@ -30,6 +31,7 @@ export async function createVehicleAction(
   }
 
   try {
+    await requirePermission("customers:manage");
     const created = await createVehicle(parsed.data);
     revalidatePath("/");
     revalidatePath("/vehicles");
@@ -63,6 +65,7 @@ export async function updateVehicleAction(
   }
 
   try {
+    await requirePermission("customers:manage");
     const updated = await updateVehicle(id, parsed.data);
     revalidatePath("/");
     revalidatePath("/vehicles");

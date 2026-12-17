@@ -10,18 +10,26 @@ import {
   Cog,
   FileSpreadsheet,
   LayoutDashboard,
+  ShieldCheck,
   Users,
   Wallet,
   Wrench,
 } from "lucide-react";
+import { canAccessRoute } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
+import { USER_ROLE_META, type AppUser } from "@/types/domain";
+
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
 
 interface NavItem {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-  disabled?: boolean;
 }
 
 interface NavGroup {
@@ -105,10 +113,26 @@ const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
+  {
+    title: "Hệ thống",
+    items: [
+      {
+        label: "Tài khoản & Phân quyền",
+        href: "/users",
+        icon: ShieldCheck,
+      },
+    ],
+  },
 ];
 
-export function Sidebar() {
+export function Sidebar({ user }: { user: AppUser }) {
   const pathname = usePathname();
+  const roleMeta = USER_ROLE_META[user.role];
+
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canAccessRoute(user.role, item.href)),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
@@ -127,7 +151,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
-        {NAV_GROUPS.map((group) => (
+        {visibleGroups.map((group) => (
           <div key={group.title}>
             <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {group.title}
@@ -136,32 +160,10 @@ export function Sidebar() {
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  !item.disabled &&
-                  (item.href === "/"
+                  item.href === "/"
                     ? pathname === "/"
                     : pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`));
-
-                if (item.disabled) {
-                  return (
-                    <li key={item.label}>
-                      <div
-                        className="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
-                        title="Phân hệ sẽ triển khai ở giai đoạn tiếp theo"
-                      >
-                        <span className="flex items-center gap-2.5 truncate">
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {item.badge ? (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                            {item.badge}
-                          </span>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                }
+                      pathname.startsWith(`${item.href}/`);
 
                 return (
                   <li key={item.href}>
@@ -190,14 +192,21 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-slate-200 p-4">
-        <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-          <p className="font-semibold text-slate-800">
-            Hệ thống hoàn thiện 4 phân hệ
-          </p>
-          <p className="mt-1 leading-relaxed text-slate-500">
-            Quy trình xưởng khép kín từ Đặt lịch, Báo giá, Lệnh sửa, QC đến Thanh toán, Quỹ thu chi &amp; Công nợ.
-          </p>
+      <div className="border-t border-slate-200 p-3.5">
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-sm">
+            {getInitials(user.full_name)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-slate-900">
+              {user.full_name}
+            </p>
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <span className="truncate text-[11px] text-slate-500">
+                {roleMeta.label}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </aside>

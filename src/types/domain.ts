@@ -1,5 +1,3 @@
-export type DataMode = "supabase" | "local-demo";
-
 export interface Customer {
   id: string;
   code: string;
@@ -381,7 +379,6 @@ export interface WorkOrderSummaryItem {
 }
 
 export interface FoundationStats {
-  mode: DataMode;
   totalCustomers: number;
   totalVehicles: number;
   activeServices: number;
@@ -676,3 +673,69 @@ export const EXPENSE_CATEGORIES = [
   "Chi lương & phụ cấp",
   "Chi khác",
 ] as const;
+
+// ==================== GIAI ĐOẠN 4: ĐĂNG NHẬP & PHÂN QUYỀN (AUTH + RBAC) ====================
+
+export type UserRole = "admin" | "advisor" | "technician" | "cashier";
+
+export interface AppUser {
+  id: string;
+  username: string;
+  full_name: string;
+  role: UserRole;
+  phone: string | null;
+  is_active: boolean;
+  last_login_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AppUserRecord extends AppUser {
+  password_hash: string;
+}
+
+export interface SessionUser {
+  id: string;
+  username: string;
+  full_name: string;
+  role: UserRole;
+}
+
+export const USER_ROLE_META: Record<
+  UserRole,
+  {
+    label: string;
+    shortLabel: string;
+    description: string;
+    variant: "default" | "success" | "warning" | "secondary";
+  }
+> = {
+  admin: {
+    label: "Quản lý xưởng",
+    shortLabel: "Quản lý",
+    description:
+      "Toàn quyền vận hành xưởng, quản lý danh mục giá, nhân sự kỹ thuật và phân quyền tài khoản.",
+    variant: "default",
+  },
+  advisor: {
+    label: "Cố vấn dịch vụ",
+    shortLabel: "Cố vấn DV",
+    description:
+      "Đặt lịch, tiếp nhận xe, kiểm tra, lập báo giá, điều phối lệnh sửa chữa, QC và bàn giao xe.",
+    variant: "success",
+  },
+  technician: {
+    label: "Kỹ thuật viên",
+    shortLabel: "Kỹ thuật viên",
+    description:
+      "Xem hồ sơ tiếp nhận, ghi nhận kiểm tra xe, xem lệnh sửa chữa và cập nhật tiến độ sửa chữa.",
+    variant: "warning",
+  },
+  cashier: {
+    label: "Thu ngân / Kế toán",
+    shortLabel: "Thu ngân",
+    description:
+      "Thu tiền thanh toán nhiều đợt, xuất phiếu thanh toán, quản lý Sổ quỹ Thu – Chi và Công nợ.",
+    variant: "secondary",
+  },
+};

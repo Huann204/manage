@@ -74,6 +74,10 @@ interface WorkOrderWorkspaceProps {
   quotations: QuotationWithItems[];
   tasks: WorkOrderTaskWithTechnician[];
   technicians: Technician[];
+  canManageWorkOrder?: boolean;
+  canUpdateProgress?: boolean;
+  canManageQc?: boolean;
+  canHandover?: boolean;
 }
 
 export function WorkOrderWorkspace({
@@ -81,6 +85,10 @@ export function WorkOrderWorkspace({
   quotations,
   tasks,
   technicians,
+  canManageWorkOrder = true,
+  canUpdateProgress = true,
+  canManageQc = true,
+  canHandover = true,
 }: WorkOrderWorkspaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -316,7 +324,7 @@ export function WorkOrderWorkspace({
           </p>
         </div>
 
-        {!isLocked && approvedQuoteItemsCount > 0 ? (
+        {!isLocked && canManageWorkOrder && approvedQuoteItemsCount > 0 ? (
           <Button
             type="button"
             disabled={isPending}
@@ -342,7 +350,10 @@ export function WorkOrderWorkspace({
       </div>
 
       {/* Banner cảnh báo khi có phát sinh đã duyệt nhưng chưa đưa vào lệnh sửa chữa */}
-      {!isLocked && detail.work_order_code && unsyncedApprovedCount > 0 ? (
+      {!isLocked &&
+      canManageWorkOrder &&
+      detail.work_order_code &&
+      unsyncedApprovedCount > 0 ? (
         <div className="flex flex-col gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -387,7 +398,7 @@ export function WorkOrderWorkspace({
                   : "Hãy hoàn tất bước Báo giá & Khách duyệt ở phía trên (ít nhất 1 hạng mục trạng thái Khách đồng ý) rồi quay lại lập Lệnh sửa chữa."}
               </p>
             </div>
-            {!isLocked && approvedQuoteItemsCount > 0 ? (
+            {!isLocked && canManageWorkOrder && approvedQuoteItemsCount > 0 ? (
               <Button
                 type="button"
                 disabled={isPending}
@@ -533,7 +544,7 @@ export function WorkOrderWorkspace({
                         Kỹ thuật viên phụ trách
                       </span>
                       <Select
-                        disabled={isPending || isLocked}
+                        disabled={isPending || isLocked || !canManageWorkOrder}
                         value={task.technician_id ?? "UNASSIGNED"}
                         onValueChange={(val) =>
                           handleAssignTechnician(task.id, val)
@@ -572,7 +583,7 @@ export function WorkOrderWorkspace({
                         variant={
                           task.task_status === "pending" ? "default" : "outline"
                         }
-                        disabled={isPending || isLocked}
+                        disabled={isPending || isLocked || !canUpdateProgress}
                         onClick={() =>
                           handleChangeTaskStatus(task.id, "pending")
                         }
@@ -588,7 +599,7 @@ export function WorkOrderWorkspace({
                             ? "default"
                             : "outline"
                         }
-                        disabled={isPending || isLocked}
+                        disabled={isPending || isLocked || !canUpdateProgress}
                         onClick={() =>
                           handleChangeTaskStatus(task.id, "in_progress")
                         }
@@ -604,7 +615,7 @@ export function WorkOrderWorkspace({
                             ? "default"
                             : "outline"
                         }
-                        disabled={isPending || isLocked}
+                        disabled={isPending || isLocked || !canUpdateProgress}
                         onClick={() =>
                           handleChangeTaskStatus(task.id, "completed")
                         }
@@ -619,7 +630,7 @@ export function WorkOrderWorkspace({
                     </div>
 
                     {/* Kiểm tra QC */}
-                    {canQc ? (
+                    {canQc && canManageQc ? (
                       <div className="mt-2 grid grid-cols-2 gap-1.5 border-t pt-2">
                         <Button
                           type="button"
@@ -715,7 +726,9 @@ export function WorkOrderWorkspace({
 
                         <TableCell className="min-w-[200px]">
                           <Select
-                            disabled={isPending || isLocked}
+                            disabled={
+                              isPending || isLocked || !canManageWorkOrder
+                            }
                             value={task.technician_id ?? "UNASSIGNED"}
                             onValueChange={(val) =>
                               handleAssignTechnician(task.id, val)
@@ -754,7 +767,9 @@ export function WorkOrderWorkspace({
                           >
                             <button
                               type="button"
-                              disabled={isPending || isLocked}
+                              disabled={
+                                isPending || isLocked || !canUpdateProgress
+                              }
                               onClick={() =>
                                 handleChangeTaskStatus(task.id, "pending")
                               }
@@ -769,7 +784,9 @@ export function WorkOrderWorkspace({
                             </button>
                             <button
                               type="button"
-                              disabled={isPending || isLocked}
+                              disabled={
+                                isPending || isLocked || !canUpdateProgress
+                              }
                               onClick={() =>
                                 handleChangeTaskStatus(task.id, "in_progress")
                               }
@@ -784,7 +801,9 @@ export function WorkOrderWorkspace({
                             </button>
                             <button
                               type="button"
-                              disabled={isPending || isLocked}
+                              disabled={
+                                isPending || isLocked || !canUpdateProgress
+                              }
                               onClick={() =>
                                 handleChangeTaskStatus(task.id, "completed")
                               }
@@ -801,7 +820,7 @@ export function WorkOrderWorkspace({
                         </TableCell>
 
                         <TableCell className="whitespace-nowrap text-center">
-                          {canQc ? (
+                          {canQc && canManageQc ? (
                             <div
                               className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
                               role="group"
@@ -919,18 +938,20 @@ export function WorkOrderWorkspace({
               </div>
             </div>
 
-            <Button
-              type="button"
-              disabled={isPending || !readyForHandover}
-              onClick={openHandoverModal}
-              className={cn(
-                "h-10 shrink-0 sm:h-9",
-                readyForHandover && "bg-emerald-600 hover:bg-emerald-700"
-              )}
-            >
-              <UserCheck className="h-4 w-4" />
-              Xác nhận bàn giao xe
-            </Button>
+            {canHandover ? (
+              <Button
+                type="button"
+                disabled={isPending || !readyForHandover}
+                onClick={openHandoverModal}
+                className={cn(
+                  "h-10 shrink-0 sm:h-9",
+                  readyForHandover && "bg-emerald-600 hover:bg-emerald-700"
+                )}
+              >
+                <UserCheck className="h-4 w-4" />
+                Xác nhận bàn giao xe
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
