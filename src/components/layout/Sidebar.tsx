@@ -15,6 +15,7 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { canAccessRoute } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 import { USER_ROLE_META, type AppUser } from "@/types/domain";
@@ -137,9 +138,7 @@ export function Sidebar({ user }: { user: AppUser }) {
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
       <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-          <Car className="h-5 w-5" />
-        </div>
+        <BrandLogo className="h-9 w-9 shrink-0 rounded-lg shadow-sm" />
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-slate-900">
             AutoCare DMS

@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { logoutAction } from "@/app/actions/auth";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { canAccessRoute } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
@@ -231,9 +232,7 @@ export function Topbar({ user }: TopbarProps) {
           <aside className="relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-white shadow-2xl">
             <div className="flex h-14 items-center justify-between border-b px-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Car className="h-4 w-4" />
-                </div>
+                <BrandLogo className="h-8 w-8 shrink-0 rounded-lg shadow-sm" />
                 <div>
                   <p className="text-sm font-bold text-slate-900">
                     AutoCare DMS

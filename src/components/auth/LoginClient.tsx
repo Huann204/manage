@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Car, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { loginAction } from "@/app/actions/auth";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,9 +75,7 @@ export function LoginClient() {
         <div className="rounded-2xl border border-slate-200/90 bg-white p-7 shadow-xl shadow-slate-200/60 sm:p-8">
           {/* Thương hiệu */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-              <Car className="h-5 w-5" />
-            </div>
+            <BrandLogo className="h-10 w-10 shrink-0 shadow-sm" />
             <div>
               <p className="text-base font-bold leading-tight tracking-tight text-slate-900">
                 AutoCare DMS
