@@ -126,8 +126,10 @@ export async function listAppointments(
       .from("appointments")
       .select("*")
       .order("scheduled_at", { ascending: false }),
-    supabase.from("customers").select("*"),
-    supabase.from("vehicles").select("*"),
+    supabase.from("customers").select("id, code, full_name, phone"),
+    supabase
+      .from("vehicles")
+      .select("id, license_plate, brand, model, year, last_odometer_km"),
     supabase
       .from("repair_orders")
       .select("id, code, status, appointment_id"),

@@ -1,32 +1,21 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseKey, getSupabaseUrl } from "@/lib/supabase/config";
 
-export async function createSupabaseServerClient() {
-  const cookieStore = await cookies();
-  const url = getSupabaseUrl();
-  const key = getSupabaseKey();
+let cachedClient: SupabaseClient | null = null;
 
-  return createServerClient(url, key, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
+/**
+ * Reuse a lightweight server-side Supabase client without per-request cookies overhead,
+ * since app authentication is managed separately via the HMAC `autocare_session` cookie.
+ */
+export async function createSupabaseServerClient(): Promise<SupabaseClient> {
+  if (!cachedClient) {
+    cachedClient = createClient(getSupabaseUrl(), getSupabaseKey(), {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
       },
-      setAll(
-        cookiesToSet: {
-          name: string;
-          value: string;
-          options: CookieOptions;
-        }[]
-      ) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        } catch {
-          // Được gọi từ Server Component không thể ghi cookie trực tiếp — bỏ qua an toàn
-        }
-      },
-    },
-  });
+    });
+  }
+  return cachedClient;
 }

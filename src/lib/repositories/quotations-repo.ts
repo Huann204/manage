@@ -144,34 +144,21 @@ export async function listQuotationsByRepairOrder(
   const supabase = await createSupabaseServerClient();
   const { data: quotations, error: qErr } = await supabase
     .from("quotations")
-    .select("*")
+    .select("*, quotation_items(*)")
     .eq("repair_order_id", repairOrderId)
     .order("version_number", { ascending: true });
 
   if (qErr) throw new Error(qErr.message);
-  const qList = ((quotations ?? []) as Quotation[]).map(normalizeQuotation);
-  if (qList.length === 0) return [];
 
-  const qIds = qList.map((q) => q.id);
-  const { data: items, error: iErr } = await supabase
-    .from("quotation_items")
-    .select("*")
-    .in("quotation_id", qIds)
-    .order("created_at", { ascending: true });
-
-  if (iErr) throw new Error(iErr.message);
-
-  const byQuote = new Map<string, QuotationItem[]>();
-  for (const raw of (items ?? []) as QuotationItem[]) {
-    const item = normalizeQuotationItem(raw);
-    const arr = byQuote.get(item.quotation_id) ?? [];
-    arr.push(item);
-    byQuote.set(item.quotation_id, arr);
-  }
-
-  return qList.map((q) => ({
-    ...q,
-    items: byQuote.get(q.id) ?? [],
+  return (
+    (quotations ?? []) as Array<
+      Quotation & { quotation_items?: QuotationItem[] | null }
+    >
+  ).map(({ quotation_items, ...rawQuote }) => ({
+    ...normalizeQuotation(rawQuote),
+    items: (quotation_items ?? [])
+      .map(normalizeQuotationItem)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at)),
   }));
 }
 
@@ -184,7 +171,9 @@ export async function listQuotations(
       .from("quotations")
       .select("*")
       .order("created_at", { ascending: false }),
-    supabase.from("quotation_items").select("*"),
+    supabase
+      .from("quotation_items")
+      .select("quotation_id, approval_status"),
     supabase
       .from("repair_orders")
       .select("id, code, status, odometer_km, customer_id, vehicle_id"),

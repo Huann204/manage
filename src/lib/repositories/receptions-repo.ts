@@ -1,6 +1,3 @@
-import { listPaymentsByRepairOrder } from "@/lib/repositories/finance-repo";
-import { listQuotationsByRepairOrder } from "@/lib/repositories/quotations-repo";
-import { listWorkOrderTasksByRepairOrder } from "@/lib/repositories/work-orders-repo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
 import type {
@@ -13,13 +10,79 @@ import type {
   InspectionItem,
   InspectionItemWithCatalog,
   PartCatalogItem,
+  Payment,
+  Quotation,
+  QuotationItem,
+  QuotationWithItems,
   RepairOrder,
   RepairOrderDetail,
   RepairOrderStatus,
   RepairOrderWithRelations,
   ServiceCatalogItem,
+  Technician,
   Vehicle,
+  WorkOrderTask,
+  WorkOrderTaskWithTechnician,
 } from "@/types/domain";
+
+export interface RepairOrderWorkspaceData {
+  detail: RepairOrderDetail;
+  services: ServiceCatalogItem[];
+  parts: PartCatalogItem[];
+  technicians: Technician[];
+}
+
+function unwrapRelation<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+type EmbeddedRepairOrderRow = RepairOrder & {
+  customer?: Pick<Customer, "id" | "code" | "full_name" | "phone"> | Pick<Customer, "id" | "code" | "full_name" | "phone">[] | null;
+  vehicle?: Pick<Vehicle, "id" | "license_plate" | "brand" | "model" | "year" | "color"> | Pick<Vehicle, "id" | "license_plate" | "brand" | "model" | "year" | "color">[] | null;
+  appointment?: Pick<Appointment, "id" | "code" | "scheduled_at"> | Pick<Appointment, "id" | "code" | "scheduled_at">[] | null;
+  inspection_items?: Array<{ id: string }> | null;
+};
+
+function mapEmbeddedRepairOrder(
+  row: EmbeddedRepairOrderRow,
+  overrideInspectionCount?: number
+): RepairOrderWithRelations {
+  const { customer: rawCust, vehicle: rawVeh, appointment: rawAppt, inspection_items, ...ro } = row;
+  const cust = unwrapRelation(rawCust);
+  const veh = unwrapRelation(rawVeh);
+  const appt = unwrapRelation(rawAppt);
+
+  return {
+    ...ro,
+    total_amount: Number(ro.total_amount),
+    paid_amount: Number(ro.paid_amount),
+    work_order_code: ro.work_order_code ?? null,
+    work_order_created_at: ro.work_order_created_at ?? null,
+    handover_receiver_name: ro.handover_receiver_name ?? null,
+    handover_odometer_km:
+      ro.handover_odometer_km !== null && ro.handover_odometer_km !== undefined
+        ? Number(ro.handover_odometer_km)
+        : null,
+    handover_notes: ro.handover_notes ?? null,
+    customer: cust ?? {
+      id: ro.customer_id,
+      code: "N/A",
+      full_name: "Khách không xác định",
+      phone: "",
+    },
+    vehicle: veh ?? {
+      id: ro.vehicle_id,
+      license_plate: "N/A",
+      brand: "",
+      model: "",
+      year: null,
+      color: null,
+    },
+    appointment: appt ?? null,
+    inspection_count: overrideInspectionCount ?? inspection_items?.length ?? 0,
+  };
+}
 
 export interface RepairOrderFilterParams {
   search?: string;
@@ -154,8 +217,10 @@ export async function listRepairOrders(
       .from("repair_orders")
       .select("*")
       .order("received_at", { ascending: false }),
-    supabase.from("customers").select("*"),
-    supabase.from("vehicles").select("*"),
+    supabase.from("customers").select("id, code, full_name, phone"),
+    supabase
+      .from("vehicles")
+      .select("id, license_plate, brand, model, year, color"),
     supabase.from("appointments").select("id, code, scheduled_at"),
     supabase.from("inspection_items").select("id, repair_order_id"),
   ]);
@@ -176,126 +241,222 @@ export async function listRepairOrders(
   );
 }
 
+const REPAIR_ORDER_EMBED_SELECT =
+  "*, customer:customers(id, code, full_name, phone), vehicle:vehicles(id, license_plate, brand, model, year, color), appointment:appointments(id, code, scheduled_at), inspection_items(id)";
+
 export async function listRepairOrdersByCustomer(
   customerId: string
 ): Promise<RepairOrderWithRelations[]> {
-  const all = await listRepairOrders();
-  return all.filter((ro) => ro.customer_id === customerId);
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("repair_orders")
+    .select(REPAIR_ORDER_EMBED_SELECT)
+    .eq("customer_id", customerId)
+    .order("received_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as EmbeddedRepairOrderRow[]).map((row) =>
+    mapEmbeddedRepairOrder(row)
+  );
 }
 
 export async function listRepairOrdersByVehicle(
   vehicleId: string
 ): Promise<RepairOrderWithRelations[]> {
-  const all = await listRepairOrders();
-  return all.filter((ro) => ro.vehicle_id === vehicleId);
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("repair_orders")
+    .select(REPAIR_ORDER_EMBED_SELECT)
+    .eq("vehicle_id", vehicleId)
+    .order("received_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as EmbeddedRepairOrderRow[]).map((row) =>
+    mapEmbeddedRepairOrder(row)
+  );
 }
 
-export async function getRepairOrderDetail(
+/**
+ * Fetch the full reception workspace bundle in a single parallel Supabase round-trip.
+ */
+export async function getRepairOrderWorkspaceData(
   id: string
-): Promise<RepairOrderDetail | null> {
+): Promise<RepairOrderWorkspaceData | null> {
   const supabase = await createSupabaseServerClient();
-  const { data: ro, error: rErr } = await supabase
-    .from("repair_orders")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (rErr) throw new Error(rErr.message);
-  if (!ro) return null;
-
   const [
-    { data: customer, error: cErr },
-    { data: vehicle, error: vErr },
-    { data: appointment, error: aErr },
+    { data: ro, error: rErr },
     { data: inspItems, error: iErr },
-    { data: services, error: sErr },
-    { data: parts, error: pErr },
+    { data: rawQuotations, error: qErr },
+    { data: rawTasks, error: tErr },
+    { data: rawPayments, error: payErr },
+    { data: rawServices, error: sErr },
+    { data: rawParts, error: pErr },
+    { data: rawTechnicians, error: kErr },
   ] = await Promise.all([
-    supabase.from("customers").select("*").eq("id", ro.customer_id).single(),
-    supabase.from("vehicles").select("*").eq("id", ro.vehicle_id).single(),
-    ro.appointment_id
-      ? supabase
-          .from("appointments")
-          .select("*")
-          .eq("id", ro.appointment_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("repair_orders")
+      .select(
+        "*, customer:customers(id, code, full_name, phone), vehicle:vehicles(id, license_plate, brand, model, year, color), appointment:appointments(id, code, scheduled_at)"
+      )
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("inspection_items")
       .select("*")
       .eq("repair_order_id", id)
       .order("created_at", { ascending: true }),
-    supabase.from("service_catalog").select("*"),
-    supabase.from("part_catalog").select("*"),
+    supabase
+      .from("quotations")
+      .select("*, quotation_items(*)")
+      .eq("repair_order_id", id)
+      .order("version_number", { ascending: true }),
+    supabase
+      .from("work_order_tasks")
+      .select("*")
+      .eq("repair_order_id", id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("payments")
+      .select("*")
+      .eq("repair_order_id", id)
+      .order("payment_date", { ascending: false }),
+    supabase
+      .from("service_catalog")
+      .select("*")
+      .order("service_code", { ascending: true }),
+    supabase
+      .from("part_catalog")
+      .select("*")
+      .order("part_code", { ascending: true }),
+    supabase
+      .from("technicians")
+      .select("*")
+      .order("code", { ascending: true }),
   ]);
 
-  if (cErr) throw new Error(cErr.message);
-  if (vErr) throw new Error(vErr.message);
-  if (aErr) throw new Error(aErr.message);
+  if (rErr) throw new Error(rErr.message);
+  if (!ro) return null;
   if (iErr) throw new Error(iErr.message);
+  if (qErr) throw new Error(qErr.message);
+  if (tErr) throw new Error(tErr.message);
+  if (payErr) throw new Error(payErr.message);
   if (sErr) throw new Error(sErr.message);
   if (pErr) throw new Error(pErr.message);
+  if (kErr) throw new Error(kErr.message);
 
-  const list = joinRepairOrders(
-    [ro as RepairOrder],
-    customer ? [customer as Customer] : [],
-    vehicle ? [vehicle as Vehicle] : [],
-    appointment ? [appointment as Appointment] : [],
-    (inspItems ?? []) as InspectionItem[]
+  const services = ((rawServices ?? []) as ServiceCatalogItem[]).map((s) => ({
+    ...s,
+    standard_price: Number(s.standard_price),
+  }));
+  const parts = ((rawParts ?? []) as PartCatalogItem[]).map((p) => ({
+    ...p,
+    reference_price: Number(p.reference_price),
+  }));
+  const technicians = (rawTechnicians ?? []) as Technician[];
+
+  const svcMap = new Map(services.map((s) => [s.id, s]));
+  const partMap = new Map(parts.map((p) => [p.id, p]));
+  const techMap = new Map(technicians.map((t) => [t.id, t]));
+
+  const inspectionList = (inspItems ?? []) as InspectionItem[];
+  const enrichedItems: InspectionItemWithCatalog[] = inspectionList.map(
+    (item) => {
+      const svc = item.suggested_service_id
+        ? svcMap.get(item.suggested_service_id)
+        : undefined;
+      const part = item.suggested_part_id
+        ? partMap.get(item.suggested_part_id)
+        : undefined;
+
+      return {
+        ...item,
+        suggested_service: svc
+          ? {
+              id: svc.id,
+              service_code: svc.service_code,
+              name: svc.name,
+              standard_price: svc.standard_price,
+            }
+          : null,
+        suggested_part: part
+          ? {
+              id: part.id,
+              part_code: part.part_code,
+              name: part.name,
+              unit: part.unit,
+              reference_price: part.reference_price,
+            }
+          : null,
+      };
+    }
   );
 
-  const svcMap = new Map(
-    ((services ?? []) as ServiceCatalogItem[]).map((s) => [s.id, s])
-  );
-  const partMap = new Map(
-    ((parts ?? []) as PartCatalogItem[]).map((p) => [p.id, p])
-  );
+  const quotations: QuotationWithItems[] = (
+    (rawQuotations ?? []) as Array<
+      Quotation & { quotation_items?: QuotationItem[] | null }
+    >
+  ).map(({ quotation_items, ...q }) => ({
+    ...q,
+    total_quoted: Number(q.total_quoted),
+    total_approved: Number(q.total_approved),
+    items: (quotation_items ?? [])
+      .map((item) => ({
+        ...item,
+        quantity: Number(item.quantity),
+        unit_price: Number(item.unit_price),
+        line_total: Number(item.line_total),
+      }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  }));
 
-  const enrichedItems: InspectionItemWithCatalog[] = (
-    (inspItems ?? []) as InspectionItem[]
-  ).map((item) => {
-    const svc = item.suggested_service_id
-      ? svcMap.get(item.suggested_service_id)
-      : undefined;
-    const part = item.suggested_part_id
-      ? partMap.get(item.suggested_part_id)
-      : undefined;
-
+  const workOrderTasks: WorkOrderTaskWithTechnician[] = (
+    (rawTasks ?? []) as WorkOrderTask[]
+  ).map((raw) => {
+    const tech = raw.technician_id ? techMap.get(raw.technician_id) : undefined;
     return {
-      ...item,
-      suggested_service: svc
+      ...raw,
+      quantity: Number(raw.quantity),
+      rework_count: Number(raw.rework_count ?? 0),
+      technician: tech
         ? {
-            id: svc.id,
-            service_code: svc.service_code,
-            name: svc.name,
-            standard_price: Number(svc.standard_price),
-          }
-        : null,
-      suggested_part: part
-        ? {
-            id: part.id,
-            part_code: part.part_code,
-            name: part.name,
-            unit: part.unit,
-            reference_price: Number(part.reference_price),
+            id: tech.id,
+            code: tech.code,
+            full_name: tech.full_name,
+            specialty: tech.specialty,
           }
         : null,
     };
   });
 
-  const [quotations, workOrderTasks, payments] = await Promise.all([
-    listQuotationsByRepairOrder(id),
-    listWorkOrderTasksByRepairOrder(id),
-    listPaymentsByRepairOrder(id),
-  ]);
+  const payments: Payment[] = ((rawPayments ?? []) as Payment[]).map((p) => ({
+    ...p,
+    amount: Number(p.amount),
+  }));
+
+  const summary = mapEmbeddedRepairOrder(
+    ro as EmbeddedRepairOrderRow,
+    inspectionList.length
+  );
 
   return {
-    ...list[0],
-    inspection_items: enrichedItems,
-    quotations,
-    work_order_tasks: workOrderTasks,
-    payments,
+    detail: {
+      ...summary,
+      inspection_items: enrichedItems,
+      quotations,
+      work_order_tasks: workOrderTasks,
+      payments,
+    },
+    services,
+    parts,
+    technicians,
   };
+}
+
+export async function getRepairOrderDetail(
+  id: string
+): Promise<RepairOrderDetail | null> {
+  const workspace = await getRepairOrderWorkspaceData(id);
+  return workspace?.detail ?? null;
 }
 
 export async function createRepairOrder(
