@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
+import { resolvePaymentStatus } from "@/lib/repositories/finance-repo";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
@@ -100,10 +101,12 @@ async function recalculateQuotationAndOrderTotals(
       const roApprovedTotal = store.quotations
         .filter((q) => q.repair_order_id === repairOrderId)
         .reduce((sum, q) => sum + Number(q.total_approved), 0);
+      const paidAmount = Number(store.repairOrders[roIdx].paid_amount);
 
       store.repairOrders[roIdx] = {
         ...store.repairOrders[roIdx],
         total_amount: roApprovedTotal,
+        payment_status: resolvePaymentStatus(roApprovedTotal, paidAmount),
         updated_at: now,
       };
     }
@@ -158,21 +161,34 @@ async function recalculateQuotationAndOrderTotals(
 
   if (upQErr) throw new Error(upQErr.message);
 
-  const { data: roQuotes, error: rqErr } = await supabase
-    .from("quotations")
-    .select("total_approved")
-    .eq("repair_order_id", quotation.repair_order_id);
+  const [{ data: roQuotes, error: rqErr }, { data: roRow, error: roErr }] =
+    await Promise.all([
+      supabase
+        .from("quotations")
+        .select("total_approved")
+        .eq("repair_order_id", quotation.repair_order_id),
+      supabase
+        .from("repair_orders")
+        .select("paid_amount")
+        .eq("id", quotation.repair_order_id)
+        .single(),
+    ]);
 
   if (rqErr) throw new Error(rqErr.message);
+  if (roErr) throw new Error(roErr.message);
 
   const roApprovedTotal = (roQuotes ?? []).reduce(
     (sum, q) => sum + Number(q.total_approved),
     0
   );
+  const paidAmount = Number(roRow?.paid_amount ?? 0);
 
   const { error: upRoErr } = await supabase
     .from("repair_orders")
-    .update({ total_amount: roApprovedTotal })
+    .update({
+      total_amount: roApprovedTotal,
+      payment_status: resolvePaymentStatus(roApprovedTotal, paidAmount),
+    })
     .eq("id", quotation.repair_order_id);
 
   if (upRoErr) throw new Error(upRoErr.message);

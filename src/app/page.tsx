@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cog,
+  FileSpreadsheet,
   Phone,
   Users,
+  Wallet,
   Wrench,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +30,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getFoundationStats } from "@/lib/repositories/dashboard-repo";
-import { formatDateTime, formatNumber } from "@/lib/utils/format";
+import {
+  formatCurrency,
+  formatDateTime,
+  formatNumber,
+} from "@/lib/utils/format";
 import { REPAIR_ORDER_STATUS_META } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
@@ -38,10 +44,11 @@ const WORKSHOP_STEPS = [
   { step: 2, title: "Tiếp nhận xe", phase: "Đã xong", active: true },
   { step: 3, title: "Kiểm tra xe", phase: "Đã xong", active: true },
   { step: 4, title: "Lập báo giá", phase: "Đã xong", active: true },
-  { step: 5, title: "Lệnh sửa chữa", phase: "Giai đoạn 3", active: false },
-  { step: 6, title: "Phân công KTV", phase: "Giai đoạn 3", active: false },
-  { step: 7, title: "Kiểm tra CL (QC)", phase: "Giai đoạn 3", active: false },
-  { step: 8, title: "Bàn giao & Thanh toán", phase: "Giai đoạn 3", active: false },
+  { step: 5, title: "Lệnh sửa chữa", phase: "Đã xong", active: true },
+  { step: 6, title: "Phân công KTV", phase: "Đã xong", active: true },
+  { step: 7, title: "Kiểm tra CL (QC)", phase: "Đã xong", active: true },
+  { step: 8, title: "Bàn giao xe", phase: "Đã xong", active: true },
+  { step: 9, title: "Thanh toán & Công nợ", phase: "Đã xong", active: true },
 ];
 
 export default async function DashboardPage() {
@@ -73,11 +80,11 @@ export default async function DashboardPage() {
       accent: "bg-indigo-50 text-indigo-600",
     },
     {
-      label: "Dịch vụ & Phụ tùng",
-      value: `${stats.activeServices} / ${stats.activeParts}`,
-      sub: "Đang dùng trong báo giá",
-      href: "/catalog/services",
-      icon: Wrench,
+      label: "Số dư Quỹ / Công nợ",
+      value: formatCurrency(stats.cashBalance),
+      sub: `Nợ phải thu: ${formatCurrency(stats.totalDebt)}`,
+      href: "/finance",
+      icon: Wallet,
       accent: "bg-emerald-50 text-emerald-600",
     },
   ];
@@ -87,9 +94,9 @@ export default async function DashboardPage() {
       <Card>
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
-            <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-50">
+            <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Giai đoạn 2B: Lịch hẹn – Tiếp nhận – Kiểm tra – Báo giá
+              Hoàn thiện toàn bộ 4 phân hệ: Quy trình xưởng – Khách &amp; Xe – Tài chính – Danh mục
             </Badge>
             <h2 className="mt-2 text-lg font-bold text-slate-900 sm:text-xl">
               Tổng quan Hoạt động Xưởng Ô tô
@@ -107,7 +114,7 @@ export default async function DashboardPage() {
               </Link>
             </Button>
             <Button variant="outline" asChild className="h-10 sm:h-9">
-              <Link href="/quotations">Báo giá</Link>
+              <Link href="/finance">Quỹ &amp; Công nợ</Link>
             </Button>
           </div>
         </CardContent>
@@ -146,8 +153,20 @@ export default async function DashboardPage() {
         })}
       </div>
 
-      {/* Lối tắt nhanh cho mobile sang Danh mục Dịch vụ / Phụ tùng */}
+      {/* Lối tắt nhanh cho mobile sang Lịch hẹn, Báo giá & Danh mục */}
       <div className="grid grid-cols-2 gap-2.5 lg:hidden">
+        <Button variant="outline" asChild className="h-10 justify-start bg-white">
+          <Link href="/appointments">
+            <CalendarClock className="h-4 w-4 text-blue-600" />
+            Đặt lịch hẹn
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="h-10 justify-start bg-white">
+          <Link href="/quotations">
+            <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
+            Báo giá &amp; Duyệt
+          </Link>
+        </Button>
         <Button variant="outline" asChild className="h-10 justify-start bg-white">
           <Link href="/catalog/services">
             <Wrench className="h-4 w-4 text-emerald-600" />
@@ -274,10 +293,10 @@ export default async function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
             <CardTitle className="text-sm sm:text-base">
-              Tiến độ Quy trình 8 bước tại xưởng
+              Tiến độ Quy trình tại xưởng
             </CardTitle>
             <CardDescription>
-              Đã hoàn thành Bước 1–4 (Lịch hẹn, Tiếp nhận, Kiểm tra, Báo giá):
+              Đã hoàn thành 9/9 công đoạn từ Đặt lịch đến Thanh toán &amp; Công nợ:
             </CardDescription>
           </CardHeader>
 

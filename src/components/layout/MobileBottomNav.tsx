@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarClock,
   ClipboardCheck,
-  FileSpreadsheet,
+  ClipboardList,
   LayoutDashboard,
   Users,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BOTTOM_TABS = [
   { label: "Tổng quan", href: "/", icon: LayoutDashboard },
-  { label: "Lịch hẹn", href: "/appointments", icon: CalendarClock },
   { label: "Tiếp nhận", href: "/receptions", icon: ClipboardCheck },
-  { label: "Báo giá", href: "/quotations", icon: FileSpreadsheet },
+  { label: "Lệnh sửa", href: "/work-orders", icon: ClipboardList },
+  { label: "Tài chính", href: "/finance", icon: Wallet },
   { label: "Khách", href: "/customers", icon: Users },
 ];
 

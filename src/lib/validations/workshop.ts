@@ -172,12 +172,139 @@ export const updateItemApprovalSchema = z.object({
     .transform((val) => (val ? val : null)),
 });
 
+export const technicianSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Họ tên kỹ thuật viên phải có ít nhất 2 ký tự")
+    .max(100, "Họ tên tối đa 100 ký tự"),
+  specialty: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng chọn hoặc nhập chuyên môn")
+    .max(100, "Chuyên môn tối đa 100 ký tự"),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Số điện thoại tối đa 20 ký tự")
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val ? val : null)),
+});
+
+export const qcFailSchema = z.object({
+  qc_note: z
+    .string()
+    .trim()
+    .min(3, "Vui lòng ghi rõ lý do không đạt QC để kỹ thuật viên sửa lại")
+    .max(500, "Ghi chú QC tối đa 500 ký tự"),
+});
+
+export const handoverSchema = z.object({
+  handover_receiver_name: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng nhập họ tên người nhận xe")
+    .max(100, "Tên người nhận tối đa 100 ký tự"),
+  handover_odometer_km: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? NaN : Number(val)),
+    z
+      .number({ invalid_type_error: "Số km khi bàn giao phải là số hợp lệ" })
+      .int("Số km khi bàn giao phải là số nguyên")
+      .min(0, "Số km không được là số âm")
+      .max(2000000, "Số km vượt quá giới hạn")
+  ),
+  handover_notes: z
+    .string()
+    .trim()
+    .max(600, "Ghi chú bàn giao tối đa 600 ký tự")
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val ? val : null)),
+});
+
+export const paymentSchema = z.object({
+  repair_order_id: z.string().trim().min(1, "Vui lòng chọn hồ sơ sửa chữa"),
+  amount: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? NaN : Number(val)),
+    z
+      .number({ invalid_type_error: "Số tiền thanh toán phải là số hợp lệ" })
+      .finite("Số tiền không hợp lệ")
+      .gt(0, "Số tiền thanh toán phải lớn hơn 0")
+      .max(10000000000, "Số tiền vượt quá giới hạn")
+  ),
+  payment_method: z.enum(["cash", "bank_transfer", "card"]).default("cash"),
+  payment_kind: z.enum(["deposit", "partial", "final"]).default("partial"),
+  payment_date: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => {
+      if (!val) return new Date().toISOString();
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    }),
+  notes: z
+    .string()
+    .trim()
+    .max(500, "Ghi chú tối đa 500 ký tự")
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val ? val : null)),
+});
+
+export const cashflowSchema = z.object({
+  tx_type: z.enum(["income", "expense"]),
+  category: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng chọn nhóm giao dịch")
+    .max(100, "Nhóm giao dịch tối đa 100 ký tự"),
+  amount: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? NaN : Number(val)),
+    z
+      .number({ invalid_type_error: "Số tiền giao dịch phải là số hợp lệ" })
+      .finite("Số tiền không hợp lệ")
+      .gt(0, "Số tiền giao dịch phải lớn hơn 0")
+      .max(10000000000, "Số tiền vượt quá giới hạn")
+  ),
+  payment_method: z.enum(["cash", "bank_transfer", "card"]).default("cash"),
+  transaction_date: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => {
+      if (!val) return new Date().toISOString();
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    }),
+  description: z
+    .string()
+    .trim()
+    .min(3, "Vui lòng nhập nội dung giao dịch (ít nhất 3 ký tự)")
+    .max(300, "Nội dung giao dịch tối đa 300 ký tự"),
+  notes: z
+    .string()
+    .trim()
+    .max(500, "Ghi chú tối đa 500 ký tự")
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val ? val : null)),
+});
+
 export type AppointmentInput = z.infer<typeof appointmentSchema>;
 export type ReceptionInput = z.infer<typeof receptionSchema>;
 export type InspectionItemInput = z.infer<typeof inspectionItemSchema>;
 export type CreateQuotationInput = z.infer<typeof createQuotationSchema>;
 export type QuotationItemInput = z.infer<typeof quotationItemSchema>;
 export type UpdateItemApprovalInput = z.infer<typeof updateItemApprovalSchema>;
+export type TechnicianInput = z.infer<typeof technicianSchema>;
+export type QcFailInput = z.infer<typeof qcFailSchema>;
+export type HandoverInput = z.infer<typeof handoverSchema>;
+export type PaymentInput = z.infer<typeof paymentSchema>;
+export type CashflowInput = z.infer<typeof cashflowSchema>;
 
 // ==================== CLIENT FORM SCHEMAS ====================
 
@@ -298,8 +425,92 @@ export const quotationItemFormSchema = z.object({
     ),
 });
 
+export const technicianFormSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Họ tên kỹ thuật viên phải có ít nhất 2 ký tự")
+    .max(100, "Họ tên tối đa 100 ký tự"),
+  specialty: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng chọn chuyên môn")
+    .max(100, "Chuyên môn tối đa 100 ký tự"),
+  phone: z.string().trim().max(20, "Số điện thoại tối đa 20 ký tự"),
+});
+
+export const handoverFormSchema = z.object({
+  handover_receiver_name: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng nhập họ tên người nhận xe")
+    .max(100, "Tên người nhận tối đa 100 ký tự"),
+  handover_odometer_km: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập số km (ODO) lúc bàn giao")
+    .refine(
+      (val) => {
+        const n = Number(val);
+        return Number.isInteger(n) && n >= 0 && n <= 2000000;
+      },
+      { message: "Số km (ODO) phải là số nguyên không âm" }
+    ),
+  handover_notes: z.string().trim().max(600, "Ghi chú tối đa 600 ký tự"),
+});
+
+export const paymentFormSchema = z.object({
+  amount: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập số tiền thanh toán")
+    .refine(
+      (val) => {
+        const n = Number(val);
+        return Number.isFinite(n) && n > 0 && n <= 10000000000;
+      },
+      { message: "Số tiền thanh toán phải lớn hơn 0" }
+    ),
+  payment_method: z.enum(["cash", "bank_transfer", "card"]),
+  payment_kind: z.enum(["deposit", "partial", "final"]),
+  payment_date: z.string().trim(),
+  notes: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự"),
+});
+
+export const cashflowFormSchema = z.object({
+  tx_type: z.enum(["income", "expense"]),
+  category: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng chọn nhóm giao dịch")
+    .max(100, "Nhóm giao dịch tối đa 100 ký tự"),
+  amount: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập số tiền giao dịch")
+    .refine(
+      (val) => {
+        const n = Number(val);
+        return Number.isFinite(n) && n > 0 && n <= 10000000000;
+      },
+      { message: "Số tiền giao dịch phải lớn hơn 0" }
+    ),
+  payment_method: z.enum(["cash", "bank_transfer", "card"]),
+  transaction_date: z.string().trim(),
+  description: z
+    .string()
+    .trim()
+    .min(3, "Vui lòng nhập nội dung giao dịch")
+    .max(300, "Nội dung giao dịch tối đa 300 ký tự"),
+  notes: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự"),
+});
+
 export type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
 export type ReceptionFormValues = z.infer<typeof receptionFormSchema>;
 export type InspectionItemFormValues = z.infer<typeof inspectionItemFormSchema>;
 export type CreateQuotationFormValues = z.infer<typeof createQuotationFormSchema>;
 export type QuotationItemFormValues = z.infer<typeof quotationItemFormSchema>;
+export type TechnicianFormValues = z.infer<typeof technicianFormSchema>;
+export type HandoverFormValues = z.infer<typeof handoverFormSchema>;
+export type PaymentFormValues = z.infer<typeof paymentFormSchema>;
+export type CashflowFormValues = z.infer<typeof cashflowFormSchema>;

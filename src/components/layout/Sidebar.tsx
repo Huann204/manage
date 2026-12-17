@@ -41,7 +41,7 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Quy trình Xưởng (GĐ 2)",
+    title: "Quy trình Xưởng",
     items: [
       {
         label: "Đặt lịch hẹn",
@@ -58,10 +58,15 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/quotations",
         icon: FileSpreadsheet,
       },
+      {
+        label: "Lệnh sửa chữa & QC",
+        href: "/work-orders",
+        icon: ClipboardList,
+      },
     ],
   },
   {
-    title: "Khách & Xe (GĐ 1)",
+    title: "Khách & Xe",
     items: [
       {
         label: "Khách hàng",
@@ -76,7 +81,17 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Danh mục Báo giá (GĐ 1)",
+    title: "Tài chính",
+    items: [
+      {
+        label: "Thu chi & Công nợ",
+        href: "/finance",
+        icon: Wallet,
+      },
+    ],
+  },
+  {
+    title: "Danh mục Báo giá",
     items: [
       {
         label: "Dịch vụ & Tiền công",
@@ -87,25 +102,6 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Danh mục Phụ tùng",
         href: "/catalog/parts",
         icon: Cog,
-      },
-    ],
-  },
-  {
-    title: "Lộ trình tiếp theo",
-    items: [
-      {
-        label: "Lệnh sửa chữa & QC",
-        href: "#roadmap-wo",
-        icon: ClipboardList,
-        badge: "GĐ 3",
-        disabled: true,
-      },
-      {
-        label: "Thu chi & Công nợ",
-        href: "#roadmap-finance",
-        icon: Wallet,
-        badge: "GĐ 3",
-        disabled: true,
       },
     ],
   },
@@ -196,9 +192,11 @@ export function Sidebar() {
 
       <div className="border-t border-slate-200 p-4">
         <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-          <p className="font-semibold text-slate-800">Giai đoạn 2B đã sẵn sàng</p>
+          <p className="font-semibold text-slate-800">
+            Hệ thống hoàn thiện 4 phân hệ
+          </p>
           <p className="mt-1 leading-relaxed text-slate-500">
-            Lập báo giá chính/bổ sung, khách duyệt từng hạng mục và xuất phiếu Excel (.xlsx).
+            Quy trình xưởng khép kín từ Đặt lịch, Báo giá, Lệnh sửa, QC đến Thanh toán, Quỹ thu chi &amp; Công nợ.
           </p>
         </div>
       </div>

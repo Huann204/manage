@@ -26,6 +26,8 @@ import {
   updateReceptionStatusAction,
 } from "@/app/actions/receptions";
 import { QuotationWorkspace } from "@/components/quotations/QuotationWorkspace";
+import { PaymentWorkspace } from "@/components/finance/PaymentWorkspace";
+import { WorkOrderWorkspace } from "@/components/work-orders/WorkOrderWorkspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,16 +68,19 @@ import {
 import {
   INSPECTION_AREAS,
   INSPECTION_SEVERITY_META,
+  PAYMENT_STATUS_META,
   REPAIR_ORDER_STATUS_META,
   type PartCatalogItem,
   type RepairOrderDetail,
   type ServiceCatalogItem,
+  type Technician,
 } from "@/types/domain";
 
 interface ReceptionDetailClientProps {
   detail: RepairOrderDetail;
   services: ServiceCatalogItem[];
   parts: PartCatalogItem[];
+  technicians: Technician[];
 }
 
 const STEPPER_ITEMS = [
@@ -102,6 +107,7 @@ export function ReceptionDetailClient({
   detail,
   services,
   parts,
+  technicians,
 }: ReceptionDetailClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -208,6 +214,19 @@ export function ReceptionDetailClient({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {detail.work_order_code || detail.total_amount > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              asChild
+              className="h-10 sm:h-9"
+            >
+              <a href="#work-order">
+                <ClipboardCheck className="h-4 w-4 text-primary" />
+                {detail.work_order_code ?? "Lệnh sửa chữa"}
+              </a>
+            </Button>
+          ) : null}
           {detail.status === "received" ? (
             <Button
               type="button"
@@ -355,11 +374,28 @@ export function ReceptionDetailClient({
             ) : null}
 
             <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs">
-              <p className="font-semibold text-blue-900">
-                Tổng tiền khách đã duyệt làm
-              </p>
-              <p className="mt-1 text-base font-bold text-primary">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-blue-900">
+                  Tổng tiền khách đã duyệt làm
+                </p>
+                <Badge
+                  variant={PAYMENT_STATUS_META[detail.payment_status].variant}
+                  className="text-[10px]"
+                >
+                  {PAYMENT_STATUS_META[detail.payment_status].label}
+                </Badge>
+              </div>
+              <p className="mt-1 text-base font-bold tabular-nums text-primary">
                 {formatCurrency(detail.total_amount)}
+              </p>
+              <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
+                Đã thu: <strong>{formatCurrency(detail.paid_amount)}</strong> •
+                Còn nợ:{" "}
+                <strong className="text-red-700">
+                  {formatCurrency(
+                    Math.max(0, detail.total_amount - detail.paid_amount)
+                  )}
+                </strong>
               </p>
             </div>
           </CardContent>
@@ -513,6 +549,17 @@ export function ReceptionDetailClient({
         services={services}
         parts={parts}
       />
+
+      {/* Khu vực Lệnh sửa chữa, Phân công KTV, QC & Bàn giao full-width */}
+      <WorkOrderWorkspace
+        detail={detail}
+        quotations={detail.quotations}
+        tasks={detail.work_order_tasks}
+        technicians={technicians}
+      />
+
+      {/* Khu vực Thanh toán, Đặt cọc & Công nợ full-width */}
+      <PaymentWorkspace detail={detail} payments={detail.payments} />
 
       {/* Dialog Thêm phát hiện kiểm tra xe */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

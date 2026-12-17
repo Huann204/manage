@@ -45,15 +45,12 @@ const DRAWER_ACTIVE_LINKS = [
   { label: "Đặt lịch hẹn", href: "/appointments", icon: CalendarClock },
   { label: "Tiếp nhận & Kiểm tra", href: "/receptions", icon: ClipboardCheck },
   { label: "Báo giá & Duyệt giá", href: "/quotations", icon: FileSpreadsheet },
+  { label: "Lệnh sửa chữa & QC", href: "/work-orders", icon: ClipboardList },
+  { label: "Thu chi & Công nợ", href: "/finance", icon: Wallet },
   { label: "Khách hàng", href: "/customers", icon: Users },
   { label: "Phương tiện (Xe)", href: "/vehicles", icon: Car },
   { label: "Dịch vụ & Tiền công", href: "/catalog/services", icon: Wrench },
   { label: "Danh mục Phụ tùng", href: "/catalog/parts", icon: Cog },
-];
-
-const DRAWER_ROADMAP_LINKS = [
-  { label: "Lệnh sửa chữa & QC", icon: ClipboardList, badge: "GĐ 3" },
-  { label: "Thu chi & Công nợ", icon: Wallet, badge: "GĐ 3" },
 ];
 
 export function Topbar({ mode }: TopbarProps) {
@@ -220,31 +217,6 @@ export function Topbar({ mode }: TopbarProps) {
                           />
                           <span>{item.label}</span>
                         </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-
-              <div>
-                <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Lộ trình tiếp theo
-                </p>
-                <ul className="space-y-1">
-                  {DRAWER_ROADMAP_LINKS.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <li
-                        key={item.label}
-                        className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span>{item.label}</span>
-                        </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                          {item.badge}
-                        </span>
                       </li>
                     );
                   })}

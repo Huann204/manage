@@ -154,6 +154,11 @@ export interface RepairOrder {
   total_amount: number;
   paid_amount: number;
   delivered_at: string | null;
+  work_order_code: string | null;
+  work_order_created_at: string | null;
+  handover_receiver_name: string | null;
+  handover_odometer_km: number | null;
+  handover_notes: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -284,6 +289,95 @@ export interface QuotationListItem extends Quotation {
 export interface RepairOrderDetail extends RepairOrderWithRelations {
   inspection_items: InspectionItemWithCatalog[];
   quotations: QuotationWithItems[];
+  work_order_tasks: WorkOrderTaskWithTechnician[];
+  payments: Payment[];
+}
+
+// ==================== GIAI ĐOẠN 3A: LỆNH SỬA CHỮA, KTV, QC & BÀN GIAO ====================
+
+export type WorkOrderTaskStatus =
+  | "pending"
+  | "in_progress"
+  | "completed"
+  | "rework";
+
+export type QcStatus = "pending" | "passed" | "failed";
+
+export interface Technician {
+  id: string;
+  code: string;
+  full_name: string;
+  specialty: string;
+  phone: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkOrderTask {
+  id: string;
+  repair_order_id: string;
+  quotation_item_id: string | null;
+  task_code: string;
+  task_name: string;
+  item_type: QuotationItemType;
+  unit: string;
+  quantity: number;
+  technician_id: string | null;
+  task_status: WorkOrderTaskStatus;
+  qc_status: QcStatus;
+  qc_note: string | null;
+  qc_checked_at: string | null;
+  rework_count: number;
+  work_notes: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkOrderTaskWithTechnician extends WorkOrderTask {
+  technician: {
+    id: string;
+    code: string;
+    full_name: string;
+    specialty: string;
+  } | null;
+}
+
+export interface WorkOrderSummaryItem {
+  repair_order_id: string;
+  repair_order_code: string;
+  work_order_code: string | null;
+  work_order_created_at: string | null;
+  status: RepairOrderStatus;
+  received_at: string;
+  delivered_at: string | null;
+  odometer_km: number;
+  total_approved_amount: number;
+  approved_item_count: number;
+  unsynced_approved_count: number;
+  task_count: number;
+  pending_count: number;
+  in_progress_count: number;
+  completed_count: number;
+  rework_count: number;
+  qc_passed_count: number;
+  qc_failed_count: number;
+  technicians: { id: string; code: string; full_name: string }[];
+  customer: {
+    id: string;
+    code: string;
+    full_name: string;
+    phone: string;
+  };
+  vehicle: {
+    id: string;
+    license_plate: string;
+    brand: string;
+    model: string;
+    year: number | null;
+  };
 }
 
 export interface FoundationStats {
@@ -296,8 +390,101 @@ export interface FoundationStats {
   totalParts: number;
   pendingAppointments: number;
   activeRepairOrders: number;
+  cashBalance: number;
+  totalDebt: number;
   recentVehicles: VehicleWithCustomer[];
   recentRepairOrders: RepairOrderWithRelations[];
+}
+
+// ==================== GIAI ĐOẠN 3B: THANH TOÁN, QUỸ THU CHI & CÔNG NỢ ====================
+
+export type PaymentMethod = "cash" | "bank_transfer" | "card";
+export type PaymentKind = "deposit" | "partial" | "final";
+export type CashflowType = "income" | "expense";
+
+export interface Payment {
+  id: string;
+  code: string;
+  repair_order_id: string;
+  customer_id: string;
+  payment_date: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  payment_kind: PaymentKind;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CashflowTransaction {
+  id: string;
+  code: string;
+  tx_type: CashflowType;
+  category: string;
+  transaction_date: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  description: string;
+  repair_order_id: string | null;
+  payment_id: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CashflowTransactionWithRelations extends CashflowTransaction {
+  repair_order?: {
+    id: string;
+    code: string;
+    license_plate: string;
+    customer_name: string;
+  } | null;
+}
+
+export interface RepairOrderDebtItem {
+  repair_order_id: string;
+  repair_order_code: string;
+  status: RepairOrderStatus;
+  payment_status: PaymentStatus;
+  received_at: string;
+  delivered_at: string | null;
+  total_amount: number;
+  paid_amount: number;
+  remaining_amount: number;
+  payment_count: number;
+  customer: {
+    id: string;
+    code: string;
+    full_name: string;
+    phone: string;
+  };
+  vehicle: {
+    id: string;
+    license_plate: string;
+    brand: string;
+    model: string;
+  };
+}
+
+export interface CustomerDebtSummary {
+  customer_id: string;
+  customer_code: string;
+  full_name: string;
+  phone: string;
+  order_count: number;
+  total_amount: number;
+  paid_amount: number;
+  remaining_amount: number;
+}
+
+export interface FinanceSummary {
+  totalIncome: number;
+  totalExpense: number;
+  cashBalance: number;
+  totalReceivable: number;
+  totalPaid: number;
+  totalDebt: number;
+  unpaidOrdersCount: number;
 }
 
 export type ActionResult<T = void> =
@@ -427,3 +614,65 @@ export const APPROVAL_STATUS_META: Record<
   approved: { label: "Khách đồng ý", variant: "success" },
   rejected: { label: "Khách từ chối", variant: "destructive" },
 };
+
+export const WORK_TASK_STATUS_META: Record<
+  WorkOrderTaskStatus,
+  { label: string; variant: "secondary" | "default" | "success" | "destructive" }
+> = {
+  pending: { label: "Chờ làm", variant: "secondary" },
+  in_progress: { label: "Đang sửa", variant: "default" },
+  completed: { label: "Đã xong", variant: "success" },
+  rework: { label: "Cần làm lại", variant: "destructive" },
+};
+
+export const QC_STATUS_META: Record<
+  QcStatus,
+  { label: string; variant: "warning" | "success" | "destructive" }
+> = {
+  pending: { label: "Chờ QC", variant: "warning" },
+  passed: { label: "Đạt QC", variant: "success" },
+  failed: { label: "Không đạt QC", variant: "destructive" },
+};
+
+export const TECHNICIAN_SPECIALTIES = [
+  "Động cơ & Bảo dưỡng nhanh",
+  "Phanh, Gầm & Thước lái",
+  "Điện, Ắc quy & Điều hòa",
+  "Đồng - Sơn & Thân vỏ",
+  "Chẩn đoán & Sửa chữa tổng hợp",
+] as const;
+
+export const PAYMENT_STATUS_META: Record<
+  PaymentStatus,
+  { label: string; variant: "destructive" | "warning" | "success" }
+> = {
+  unpaid: { label: "Chưa thanh toán", variant: "destructive" },
+  partial: { label: "Thanh toán 1 phần", variant: "warning" },
+  paid: { label: "Đã thanh toán đủ", variant: "success" },
+};
+
+export const PAYMENT_METHOD_META: Record<PaymentMethod, string> = {
+  cash: "Tiền mặt",
+  bank_transfer: "Chuyển khoản",
+  card: "Thẻ / POS",
+};
+
+export const PAYMENT_KIND_META: Record<PaymentKind, string> = {
+  deposit: "Đặt cọc",
+  partial: "Thanh toán đợt",
+  final: "Tất toán cuối",
+};
+
+export const INCOME_CATEGORIES = [
+  "Thu thanh toán sửa chữa",
+  "Thu đặt cọc dịch vụ",
+  "Thu khác",
+] as const;
+
+export const EXPENSE_CATEGORIES = [
+  "Chi mua phụ tùng & vật tư",
+  "Chi gia công ngoài",
+  "Chi vận hành & dụng cụ",
+  "Chi lương & phụ cấp",
+  "Chi khác",
+] as const;

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readLocalStore, writeLocalStore } from "@/lib/db/local-store";
+import { listPaymentsByRepairOrder } from "@/lib/repositories/finance-repo";
 import { listQuotationsByRepairOrder } from "@/lib/repositories/quotations-repo";
+import { listWorkOrderTasksByRepairOrder } from "@/lib/repositories/work-orders-repo";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeLicensePlate } from "@/lib/utils/format";
@@ -69,6 +71,14 @@ function joinRepairOrders(
       ...ro,
       total_amount: Number(ro.total_amount),
       paid_amount: Number(ro.paid_amount),
+      work_order_code: ro.work_order_code ?? null,
+      work_order_created_at: ro.work_order_created_at ?? null,
+      handover_receiver_name: ro.handover_receiver_name ?? null,
+      handover_odometer_km:
+        ro.handover_odometer_km !== null && ro.handover_odometer_km !== undefined
+          ? Number(ro.handover_odometer_km)
+          : null,
+      handover_notes: ro.handover_notes ?? null,
       customer: cust
         ? {
             id: cust.id,
@@ -249,10 +259,18 @@ export async function getRepairOrderDetail(
         };
       });
 
+    const [quotations, workOrderTasks, payments] = await Promise.all([
+      listQuotationsByRepairOrder(id),
+      listWorkOrderTasksByRepairOrder(id),
+      listPaymentsByRepairOrder(id),
+    ]);
+
     return {
       ...base,
       inspection_items: items,
-      quotations: await listQuotationsByRepairOrder(id),
+      quotations,
+      work_order_tasks: workOrderTasks,
+      payments,
     };
   }
 
@@ -346,10 +364,18 @@ export async function getRepairOrderDetail(
     };
   });
 
+  const [quotations, workOrderTasks, payments] = await Promise.all([
+    listQuotationsByRepairOrder(id),
+    listWorkOrderTasksByRepairOrder(id),
+    listPaymentsByRepairOrder(id),
+  ]);
+
   return {
     ...list[0],
     inspection_items: enrichedItems,
-    quotations: await listQuotationsByRepairOrder(id),
+    quotations,
+    work_order_tasks: workOrderTasks,
+    payments,
   };
 }
 
@@ -399,6 +425,11 @@ export async function createRepairOrder(
       total_amount: 0,
       paid_amount: 0,
       delivered_at: null,
+      work_order_code: null,
+      work_order_created_at: null,
+      handover_receiver_name: null,
+      handover_odometer_km: null,
+      handover_notes: null,
       notes: input.notes ?? null,
       created_at: now,
       updated_at: now,
